@@ -44,6 +44,7 @@ def android():
     patch(m, "</application>", AUDIO_SERVICE + "\n    </application>")
     main_activity()
     desugar()
+    plugin_sdk()
     # Vuelta del inicio de sesión: com.luchorcompartidos.reproductor://oauth
     patch(m, "</activity>", f"""    <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
             <intent-filter>
@@ -160,6 +161,29 @@ def desugar():
     s = open(g, encoding="utf-8").read()
     if "isCoreLibraryDesugaringEnabled" not in s:
         open(g, "a", encoding="utf-8").write(DESUGAR)
+        print(f"OK {g}")
+
+
+PLUGIN_SDK = """
+
+// file_picker 8 se compila con el SDK 34 y sus dependencias piden 36 o más:
+// se sube el SDK de compilación de los plugins (no cambia el mínimo de Android).
+subprojects {
+    val subirSdk: Project.() -> Unit = {
+        extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)?.let {
+            if ((it.compileSdk ?: 0) < 36) it.compileSdk = 36
+        }
+    }
+    if (state.executed) subirSdk() else afterEvaluate { subirSdk() }
+}
+"""
+
+
+def plugin_sdk():
+    g = "android/build.gradle.kts"
+    s = open(g, encoding="utf-8").read()
+    if "subirSdk" not in s:
+        open(g, "a", encoding="utf-8").write(PLUGIN_SDK)
         print(f"OK {g}")
 
 
