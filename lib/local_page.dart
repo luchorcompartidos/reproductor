@@ -37,7 +37,7 @@ class LocalPage extends StatelessWidget {
     final local = library.local!;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final r = await FilePicker.platform.pickFiles(
+      final r = await FilePicker.pickFiles(
         allowMultiple: true,
         type: FileType.custom,
         allowedExtensions: audioExtensions,
