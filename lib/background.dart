@@ -25,12 +25,16 @@ class ReproductorAudioHandler extends BaseAudioHandler with SeekHandler {
     // Entre una canción y la siguiente se informa "cargando" (y sonando),
     // para que Android no cierre el servicio en ese instante.
     final busy = t != null &&
-        (c.loading || (p.processingState == ProcessingState.completed && c.hasNext));
+        (c.loading ||
+            (!c.casting && p.processingState == ProcessingState.completed && c.hasNext));
     final AudioProcessingState state;
     if (t == null) {
       state = AudioProcessingState.idle;
     } else if (busy) {
       state = AudioProcessingState.loading;
+    } else if (c.casting) {
+      // Transmitiendo: el audio suena en el dispositivo.
+      state = AudioProcessingState.ready;
     } else {
       state = switch (p.processingState) {
         ProcessingState.idle => AudioProcessingState.ready,
@@ -40,7 +44,7 @@ class ReproductorAudioHandler extends BaseAudioHandler with SeekHandler {
         ProcessingState.completed => AudioProcessingState.completed,
       };
     }
-    final playing = t != null && (p.playing || busy);
+    final playing = t != null && (c.playing || busy);
     playbackState.add(playbackState.value.copyWith(
       controls: [
         MediaControl.skipToPrevious,
@@ -55,8 +59,8 @@ class ReproductorAudioHandler extends BaseAudioHandler with SeekHandler {
       androidCompactActionIndices: const [0, 1, 2],
       processingState: state,
       playing: playing,
-      updatePosition: p.position,
-      bufferedPosition: p.bufferedPosition,
+      updatePosition: c.position,
+      bufferedPosition: c.casting ? c.position : p.bufferedPosition,
       speed: p.speed,
       queueIndex: c.queuePosition < 0 ? null : c.queuePosition,
     ));
@@ -66,13 +70,13 @@ class ReproductorAudioHandler extends BaseAudioHandler with SeekHandler {
       return;
     }
     final old = mediaItem.value;
-    if (old == null || old.id != t.item.id || old.duration != p.duration) {
+    if (old == null || old.id != t.item.id || old.duration != c.duration) {
       mediaItem.add(MediaItem(
         id: t.item.id,
         title: t.title,
         album: t.album,
         artist: t.artist,
-        duration: p.duration,
+        duration: c.duration,
         artUri: t.hasCover ? c.library.tags.coverUri(t.item.id) : null,
       ));
     }

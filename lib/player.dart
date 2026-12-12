@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 
 import 'accounts.dart';
+import 'cast/cast.dart' as cast;
 import 'library.dart';
 import 'platform/platform.dart' as platform;
 
@@ -32,6 +33,17 @@ class PlayerController extends ChangeNotifier {
   DateTime _loadedAt = DateTime.fromMillisecondsSinceEpoch(0);
   bool _retried = false; // un reintento con acceso nuevo si falla la conexión
   bool _local = false; // la canción actual suena desde una descarga
+
+  // Transmitir: con un dispositivo conectado, la música suena allá y la app
+  // solo manda las órdenes (y le sirve el audio por la WiFi).
+  cast.RemoteSession? _remote;
+  Timer? _remoteTimer;
+  cast.RemoteStatus _rs = cast.RemoteStatus.idle;
+  final _remotePos = StreamController<Duration>.broadcast();
+  late final Stream<Duration> _remotePosStream = _remotePos.stream;
+  int _finishedSeq = -1; // carga cuyo final ya se atendió
+  bool _remoteWant = false; // se pidió que suene en el dispositivo
+  bool connecting = false;
 
   bool shuffle = false;
   Repeat repeat = Repeat.off;
@@ -68,10 +80,108 @@ class PlayerController extends ChangeNotifier {
 
   Track? get current =>
       (_pos >= 0 && _pos < _order.length) ? _queue[_order[_pos]] : null;
-  bool get playing => _player.playing;
-  Duration? get duration => _player.duration;
-  Duration get position => _player.position;
-  Stream<Duration> get positionStream => _player.positionStream;
+  bool get playing => casting
+      ? (_rs.state == cast.RemoteState.playing ||
+          (_remoteWant && _rs.state == cast.RemoteState.loading))
+      : _player.playing;
+  Duration? get duration => casting ? _rs.duration : _player.duration;
+  Duration get position => casting ? _rs.position : _player.position;
+  Stream<Duration> get positionStream => casting ? _remotePosStream : _player.positionStream;
+
+  /// Hay un dispositivo conectado (Chromecast, Nest, Sonos…).
+  bool get casting => _remote != null;
+  cast.CastDevice? get castDevice => _remote?.device;
+  cast.RemoteSession? get castSession => _remote;
+
+  /// Pasa la reproducción al dispositivo [d] desde el mismo punto.
+  Future<void> startCasting(cast.CastDevice d) async {
+    if (connecting) return;
+    connecting = true;
+    error = null;
+    notifyListeners();
+    try {
+      final old = _remote;
+      if (old != null) {
+        _remote = null;
+        _remoteTimer?.cancel();
+        await old.close().catchError((Object _) {});
+      }
+      final s = await cast.connectCastDevice(d);
+      final wasPlaying = _player.playing;
+      final at = _player.position;
+      await _player.pause();
+      _remote = s;
+      _rs = cast.RemoteStatus(cast.RemoteState.paused, at, _player.duration);
+      _remoteTimer = Timer.periodic(const Duration(seconds: 1), (_) => _pollRemote());
+      connecting = false;
+      notifyListeners();
+      if (current != null) await _load(at: at, play: wasPlaying);
+    } catch (e) {
+      connecting = false;
+      error = 'No se pudo conectar con ${d.name}: $e';
+      notifyListeners();
+    }
+  }
+
+  /// Deja de transmitir; la canción sigue en este equipo desde el mismo punto (en pausa).
+  Future<void> stopCasting() async {
+    final s = _remote;
+    if (s == null) return;
+    final at = _rs.position;
+    _remote = null;
+    _remoteTimer?.cancel();
+    _remoteWant = false;
+    _rs = cast.RemoteStatus.idle;
+    notifyListeners();
+    await s.close().catchError((Object _) {});
+    if (current != null) await _load(at: at, play: false);
+  }
+
+  Future<void> _pollRemote() async {
+    final s = _remote;
+    if (s == null) return;
+    final st = await s.status();
+    if (_remote != s) return;
+    _rs = st;
+    _remotePos.add(st.position);
+    if (st.state == cast.RemoteState.finished && _finishedSeq != _seq && !loading) {
+      _finishedSeq = _seq;
+      _remoteWant = false;
+      notifyListeners();
+      await _onCompleted();
+      return;
+    }
+    if (st.state == cast.RemoteState.error) {
+      // Conexión perdida: se deja de transmitir y se avisa.
+      final msg = st.error ?? 'Se perdió la conexión con ${s.device.name}';
+      await stopCasting();
+      error = msg;
+    }
+    notifyListeners();
+  }
+
+  /// Audio y tapa de la canción [t], para que los pida el dispositivo.
+  Future<(String, String?)> _castUrls(Track t) {
+    final name = t.item.name;
+    final dot = name.lastIndexOf('.');
+    final ext = dot > 0 ? name.substring(dot + 1).toLowerCase() : 'mp3';
+    final cover = t.hasCover ? library.tags.coverUri(t.item.id) : null;
+    final src = cast.MediaSource(
+      localPath: library.offline?.localPath(t),
+      remote: () async {
+        final token = await library.store.tokenFor(t.account);
+        return (
+          Uri.parse('https://www.googleapis.com/drive/v3/files/${t.item.id}'
+              '?alt=media&supportsAllDrives=true'),
+          {'Authorization': 'Bearer $token'}
+        );
+      },
+      mime: castMime(t.item.mime, ext),
+      ext: ext,
+      coverPath: cover != null && cover.scheme == 'file' ? cover.toFilePath() : null,
+    );
+    return cast.serveForCast(src, _remote!.device);
+  }
   int get queuePosition => _pos;
 
   /// La cola en el orden en que va a sonar.
@@ -110,15 +220,45 @@ class PlayerController extends ChangeNotifier {
     await _load();
   }
 
-  Future<void> togglePlay() => _player.playing ? pause() : resume();
+  Future<void> togglePlay() => playing ? pause() : resume();
 
   Future<void> pause() async {
+    final r = _remote;
+    if (r != null) {
+      _remoteWant = false;
+      await _remoteCall(r.pause);
+      _rs = cast.RemoteStatus(cast.RemoteState.paused, _rs.position, _rs.duration);
+      notifyListeners();
+      return;
+    }
     await _player.pause();
     notifyListeners();
   }
 
+  Future<void> _remoteCall(Future<void> Function() f) async {
+    try {
+      await f();
+    } catch (e) {
+      error = '$e';
+      notifyListeners();
+    }
+  }
+
   Future<void> resume() async {
     if (current == null) return;
+    final r = _remote;
+    if (r != null) {
+      final st = _rs.state;
+      if (st == cast.RemoteState.idle || st == cast.RemoteState.finished ||
+          st == cast.RemoteState.error) {
+        await _load(at: st == cast.RemoteState.finished ? Duration.zero : _rs.position);
+        return;
+      }
+      _remoteWant = true;
+      await _remoteCall(r.play);
+      notifyListeners();
+      return;
+    }
     if (_player.processingState == ProcessingState.completed) {
       await _player.seek(Duration.zero);
     }
@@ -144,8 +284,10 @@ class PlayerController extends ChangeNotifier {
       _pos = 0;
     } else {
       if (auto) {
-        await _player.pause();
-        await _player.seek(Duration.zero);
+        if (_remote == null) {
+          await _player.pause();
+          await _player.seek(Duration.zero);
+        }
         notifyListeners();
       }
       return;
@@ -155,8 +297,8 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> previous() async {
     if (_order.isEmpty) return;
-    if (_player.position > const Duration(seconds: 3)) {
-      await _player.seek(Duration.zero);
+    if (position > const Duration(seconds: 3)) {
+      await seek(Duration.zero);
       return;
     }
     if (_pos > 0) {
@@ -164,13 +306,22 @@ class PlayerController extends ChangeNotifier {
     } else if (repeat == Repeat.all) {
       _pos = _order.length - 1;
     } else {
-      await _player.seek(Duration.zero);
+      await seek(Duration.zero);
       return;
     }
     await _load();
   }
 
-  Future<void> seek(Duration d) => _player.seek(d);
+  Future<void> seek(Duration d) async {
+    final r = _remote;
+    if (r != null) {
+      _rs = cast.RemoteStatus(_rs.state, d, _rs.duration);
+      _remotePos.add(d);
+      await _remoteCall(() => r.seek(d));
+      return;
+    }
+    await _player.seek(d);
+  }
 
   void toggleShuffle() {
     shuffle = !shuffle;
@@ -195,6 +346,11 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> stop() async {
     _seq++;
+    final r = _remote;
+    if (r != null) {
+      _remoteWant = false;
+      await r.stop().catchError((Object _) {});
+    }
     await _player.stop();
     _queue = [];
     _order = [];
@@ -207,6 +363,10 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _onCompleted() async {
     if (repeat == Repeat.one) {
+      if (_remote != null) {
+        await _load();
+        return;
+      }
       await _player.seek(Duration.zero);
       unawaited(_player.play());
       return;
@@ -220,7 +380,7 @@ class PlayerController extends ChangeNotifier {
     _blobUrl = null;
   }
 
-  Future<void> _load({Duration? at}) async {
+  Future<void> _load({Duration? at, bool play = true}) async {
     final t = current;
     if (t == null) return;
     final seq = ++_seq;
@@ -228,6 +388,42 @@ class PlayerController extends ChangeNotifier {
     loading = true;
     error = null;
     notifyListeners();
+    final r = _remote;
+    if (r != null) {
+      try {
+        await _player.pause();
+        final (url, cover) = await _castUrls(t);
+        if (seq != _seq) return;
+        _remoteWant = true;
+        _rs = cast.RemoteStatus(cast.RemoteState.loading, at ?? Duration.zero, null);
+        await r.load(
+            cast.RemoteMedia(
+              url: url,
+              mime: castMime(t.item.mime, url.substring(url.lastIndexOf('.') + 1)),
+              title: t.title,
+              artist: t.artist,
+              album: t.album,
+              coverUrl: cover,
+            ),
+            at: at);
+        if (seq != _seq) return;
+        if (!play) {
+          _remoteWant = false;
+          await r.pause().catchError((Object _) {});
+        }
+        loading = false;
+        notifyListeners();
+      } catch (e) {
+        if (seq != _seq) return;
+        loading = false;
+        _remoteWant = false;
+        error = e is NeedsReconnect
+            ? '${t.account.title}: hay que volver a conectar la cuenta'
+            : 'No se pudo transmitir "${t.title}": $e';
+        notifyListeners();
+      }
+      return;
+    }
     try {
       // Sin stop(): así el servicio de segundo plano no se corta entre canciones.
       await _player.pause();
@@ -240,7 +436,7 @@ class PlayerController extends ChangeNotifier {
         _loadedAt = DateTime.now();
         loading = false;
         notifyListeners();
-        unawaited(_player.play());
+        if (play) unawaited(_player.play());
         return;
       }
       _local = false;
@@ -266,7 +462,7 @@ class PlayerController extends ChangeNotifier {
       _loadedAt = DateTime.now();
       loading = false;
       notifyListeners();
-      unawaited(_player.play());
+      if (play) unawaited(_player.play());
     } catch (e) {
       if (seq != _seq) return;
       loading = false;
@@ -282,8 +478,25 @@ class PlayerController extends ChangeNotifier {
     _stateSub?.cancel();
     _durSub?.cancel();
     _eventSub?.cancel();
+    _remoteTimer?.cancel();
+    _remote?.close();
+    _remotePos.close();
     _player.dispose();
     _freeBlob();
     super.dispose();
   }
+}
+
+/// Tipo de audio que entienden Chromecast y Sonos (Drive a veces no lo sabe).
+String castMime(String driveMime, String ext) {
+  if (driveMime.startsWith('audio/') && driveMime != 'audio/x-m4a') return driveMime;
+  return switch (ext) {
+    'mp3' => 'audio/mpeg',
+    'm4a' || 'mp4' || 'aac' => 'audio/mp4',
+    'flac' => 'audio/flac',
+    'ogg' || 'oga' || 'opus' => 'audio/ogg',
+    'wav' => 'audio/wav',
+    'webm' => 'audio/webm',
+    _ => driveMime.isEmpty ? 'audio/mpeg' : driveMime,
+  };
 }

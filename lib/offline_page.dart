@@ -1,3 +1,4 @@
+import 'cast_ui.dart';
 import 'package:flutter/material.dart';
 
 import 'accounts.dart';
@@ -97,6 +98,7 @@ class DownloadsPage extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Descargas'),
             actions: [
+              CastButton(player: player),
               IconButton(
                 tooltip: 'Reproducir todas',
                 icon: const Icon(Icons.play_arrow),

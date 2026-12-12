@@ -1,3 +1,4 @@
+import 'cast_ui.dart';
 import 'package:flutter/material.dart';
 
 import 'library.dart';
@@ -63,7 +64,9 @@ class MiniPlayer extends StatelessWidget {
                               player.error ??
                                   (player.loading
                                       ? 'Cargando…'
-                                      : '${t.artist} · ${t.album}'),
+                                      : player.casting
+                                          ? 'En ${player.castDevice!.name} · ${t.artist}'
+                                          : '${t.artist} · ${t.album}'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -116,7 +119,7 @@ class NowPlayingPage extends StatelessWidget {
         final scheme = Theme.of(context).colorScheme;
         if (t == null) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(actions: [CastButton(player: player)]),
             body: const Center(child: Text('No hay nada sonando.')),
           );
         }
@@ -126,6 +129,7 @@ class NowPlayingPage extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Reproduciendo'),
             actions: [
+              CastButton(player: player),
               if (library.lists != null)
                 IconButton(
                   tooltip: 'Agregar a lista',
@@ -154,6 +158,17 @@ class NowPlayingPage extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall),
+              if (player.casting)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Center(
+                    child: ActionChip(
+                      avatar: Icon(Icons.cast_connected, size: 18, color: scheme.primary),
+                      label: Text('Transmitiendo a ${player.castDevice!.name}'),
+                      onPressed: () => showCastSheet(context, player),
+                    ),
+                  ),
+                ),
               if (player.error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),

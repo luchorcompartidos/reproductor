@@ -1,0 +1,18 @@
+# Temporal: revisa que compile sin publicar nada (rama cast-check).
+name: Check
+on:
+  push:
+    branches: [cast-check]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter create --project-name reproductor --org com.luchorcompartidos --platforms=web,android .
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
+      - run: flutter build web --release

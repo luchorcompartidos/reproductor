@@ -1,3 +1,4 @@
+import 'cast_ui.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -263,7 +264,7 @@ class FolderPage extends StatelessWidget {
         final idx = library.indexOf(account);
         if (idx == null) {
           return Scaffold(
-            appBar: AppBar(title: Text(account.title)),
+            appBar: AppBar(actions: [CastButton(player: player)], title: Text(account.title)),
             body: const _Empty(text: 'La música de esta cuenta no está disponible.'),
           );
         }
@@ -292,6 +293,7 @@ class FolderPage extends StatelessWidget {
               ],
             ),
             actions: [
+              CastButton(player: player),
               IconButton(
                 tooltip: 'Reproducir todo (con subcarpetas)',
                 icon: const Icon(Icons.play_arrow),
@@ -582,6 +584,7 @@ class ArtistPage extends StatelessWidget {
           appBar: AppBar(
             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
+              CastButton(player: player),
               IconButton(
                 tooltip: 'Reproducir todo',
                 icon: const Icon(Icons.play_arrow),
@@ -633,7 +636,7 @@ class AlbumPage extends StatelessWidget {
         final al = library.albums.where((a) => a.key == albumKey).firstOrNull;
         if (al == null) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(actions: [CastButton(player: player)]),
             body: const _Empty(text: 'Este álbum ya no está en la biblioteca.'),
           );
         }
@@ -643,6 +646,7 @@ class AlbumPage extends StatelessWidget {
           appBar: AppBar(
             title: Text(al.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
+              CastButton(player: player),
               if (library.lists != null)
                 IconButton(
                   tooltip: 'Agregar el álbum a una lista',

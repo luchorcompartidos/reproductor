@@ -1,3 +1,4 @@
+import 'cast_ui.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -463,6 +464,7 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         title: const Text(Config.appName),
         actions: [
+          CastButton(player: _player),
           TextButton(onPressed: _showVersion, child: Text('v${Config.appVersion}')),
           if (_library.offline?.supported == true)
             IconButton(
