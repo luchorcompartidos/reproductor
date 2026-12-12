@@ -17,7 +17,7 @@
 | Última versión (Release) | v0.1.4 — 2026-12-12 |
 | Se conecta con | Google Drive (mismo proyecto de Google Cloud que multigdrive); Releases de GitHub; parlantes Google Cast y UPnP/DLNA (Sonos) |
 | Dispositivos viejos (Android 5/6) | No (Android 7.0 o superior) |
-| Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md, secciones «GitHub Actions: Flutter en Windows» y «Flutter: elegir archivos o carpetas (file_picker)» |
+| Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md, secciones «GitHub Actions: Flutter en Windows» y «Flutter: elegir archivos o carpetas (file_picker) y detalles de Android» |
 
 ## 2. Etapa actual
 **Etapa 9 — Actualizar, Subir, archivos locales, reproductor al pie, Sonos e inicio de sesión (v0.1.4)**
