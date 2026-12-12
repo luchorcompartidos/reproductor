@@ -9,6 +9,10 @@ import 'drive_index.dart';
 import 'library.dart';
 import 'offline_page.dart';
 import 'player.dart';
+import 'upload_ui.dart';
+import 'local_files.dart';
+import 'local_page.dart';
+import 'player_page.dart';
 import 'playlists_page.dart';
 
 int _byName(DriveItem a, DriveItem b) => normalize(a.name).compareTo(normalize(b.name));
@@ -72,7 +76,8 @@ class _LibraryViewState extends State<LibraryView> {
         ];
 
         Widget content;
-        if (accounts.isEmpty) {
+        final hasLocal = lib.hasLocal;
+        if (accounts.isEmpty && !hasLocal) {
           content = const _Empty(
               text: 'Todavía no hay cuentas. Conectá una en la pestaña "Cuentas" '
                   'y su música aparece acá.');
@@ -168,6 +173,24 @@ class _LibraryViewState extends State<LibraryView> {
                                     folderId: null)),
                           ),
                 ),
+              if (hasLocal)
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: Color(localAccount.color),
+                    foregroundColor: Colors.white,
+                    child: const Icon(Icons.smartphone, size: 20),
+                  ),
+                  title: const Text('Archivos locales'),
+                  subtitle: Text(lib.local!.files.isEmpty
+                      ? 'De este dispositivo, sin subir a Google · tocá para agregar'
+                      : '${lib.local!.files.length} canciones · $localLabel'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                        builder: (_) => LocalPage(library: lib, player: widget.player)),
+                  ),
+                ),
             ],
           );
         }
@@ -198,7 +221,7 @@ class _LibraryViewState extends State<LibraryView> {
                 ),
               ),
             ),
-            if (!searching && accounts.isNotEmpty)
+            if (!searching && (accounts.isNotEmpty || hasLocal))
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
                 child: SegmentedButton<int>(
@@ -264,6 +287,7 @@ class FolderPage extends StatelessWidget {
         final idx = library.indexOf(account);
         if (idx == null) {
           return Scaffold(
+            bottomNavigationBar: MiniPlayer(player: player),
             appBar: AppBar(actions: [CastButton(player: player)], title: Text(account.title)),
             body: const _Empty(text: 'La música de esta cuenta no está disponible.'),
           );
@@ -281,6 +305,7 @@ class FolderPage extends StatelessWidget {
             : '${account.title} / ${idx.pathTo(id).map((f) => f.name).join(' / ')}';
 
         return Scaffold(
+            bottomNavigationBar: MiniPlayer(player: player),
           appBar: AppBar(
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,6 +319,23 @@ class FolderPage extends StatelessWidget {
             ),
             actions: [
               CastButton(player: player),
+              library.progressOf(account) != null
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                    )
+                  : IconButton(
+                      tooltip: 'Actualizar esta cuenta',
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final msg = await library.refresh(account);
+                        messenger.showSnackBar(SnackBar(content: Text('Actualizado · $msg')));
+                      },
+                    ),
               IconButton(
                 tooltip: 'Reproducir todo (con subcarpetas)',
                 icon: const Icon(Icons.play_arrow),
@@ -304,19 +346,33 @@ class FolderPage extends StatelessWidget {
                 icon: const Icon(Icons.shuffle),
                 onPressed: () => player.playShuffled(_allSongs(idx)),
               ),
-              if (library.lists != null)
-                IconButton(
-                  tooltip: 'Agregar todo a una lista',
-                  icon: const Icon(Icons.playlist_add),
-                  onPressed: () => addToPlaylist(context, library.lists!, _allSongs(idx)),
-                ),
-              ...[downloadAllButton(context, library, _allSongs(idx))].whereType<Widget>(),
+              PopupMenuButton<String>(
+                onSelected: (v) {
+                  if (v == 'list') addToPlaylist(context, library.lists!, _allSongs(idx));
+                  if (v == 'down') downloadAll(context, library, _allSongs(idx));
+                },
+                itemBuilder: (_) => [
+                  if (library.lists != null)
+                    const PopupMenuItem(value: 'list', child: Text('Agregar todo a una lista')),
+                  if (library.offline?.supported == true)
+                    const PopupMenuItem(
+                        value: 'down', child: Text('Descargar / quitar descargas')),
+                ],
+              ),
             ],
           ),
+          floatingActionButton: (id == otherId || id == trashId)
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: () => startUpload(context, library, account, id ?? idx.rootId,
+                      id == null ? 'Mi unidad' : title),
+                  icon: const Icon(Icons.upload),
+                  label: const Text('Subir aquí'),
+                ),
           body: (folders.isEmpty && songs.isEmpty)
               ? const _Empty(text: 'No hay canciones en esta carpeta.')
               : ListView(
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: const EdgeInsets.only(bottom: 88),
                   children: [
                     for (final f in folders)
                       ListTile(
@@ -369,7 +425,7 @@ class TrackTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final it = track.item;
-    final details = '${trackFormat(it)} · ${formatBytes(it.size)}';
+    final details = '${track.isLocal ? '$localLabel · ' : ''}${trackFormat(it)} · ${formatBytes(it.size)}';
     final hasArtist = track.tag?.artist != null || track.tag?.albumArtist != null;
     final number = track.tag?.track;
     return ListTile(
@@ -386,7 +442,7 @@ class TrackTile extends StatelessWidget {
       title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         showAccount
-            ? '${track.artist} · ${track.album}'
+            ? '${track.isLocal ? '$localLabel · ' : ''}${track.artist} · ${track.album}'
             : (hasArtist && !hideCover ? '${track.artist} · $details' : details),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -430,7 +486,9 @@ void showTrackSheet(BuildContext context, Library library, Track t, {VoidCallbac
               if (t.tag?.year != null) _Row(label: 'Año', value: t.tag!.year!),
               if (t.tag?.track != null) _Row(label: 'Pista', value: '${t.tag!.track}'),
             ],
-            _Row(label: 'Cuenta', value: '${t.account.title} (${t.account.email})'),
+            t.isLocal
+                ? const _Row(label: 'Origen', value: '$localLabel (solo en este dispositivo)')
+                : _Row(label: 'Cuenta', value: '${t.account.title} (${t.account.email})'),
             _Row(label: 'Carpeta', value: library.pathOf(t)),
             _Row(label: 'Archivo', value: it.name),
             _Row(label: 'Formato', value: '${trackFormat(it)} · ${formatBytes(it.size)}'),
@@ -458,7 +516,7 @@ void showTrackSheet(BuildContext context, Library library, Track t, {VoidCallbac
                     icon: const Icon(Icons.playlist_add),
                     label: const Text('Agregar a lista'),
                   ),
-                if (library.offline?.supported == true)
+                if (library.offline?.supported == true && !t.isLocal)
                   library.offline!.isDownloaded(t)
                       ? FilledButton.tonalIcon(
                           onPressed: () {
@@ -476,6 +534,7 @@ void showTrackSheet(BuildContext context, Library library, Track t, {VoidCallbac
                           icon: const Icon(Icons.download_for_offline_outlined),
                           label: const Text('Descargar'),
                         ),
+                if (!t.isLocal)
                 FilledButton.tonalIcon(
                   onPressed: () => launchUrl(
                       Uri.parse('https://drive.google.com/file/d/${it.id}/view'),
@@ -581,6 +640,7 @@ class ArtistPage extends StatelessWidget {
         final ar = library.artists.where((a) => normalize(a.name) == key).firstOrNull;
         final tracks = ar?.tracks ?? const <Track>[];
         return Scaffold(
+            bottomNavigationBar: MiniPlayer(player: player),
           appBar: AppBar(
             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
@@ -636,6 +696,7 @@ class AlbumPage extends StatelessWidget {
         final al = library.albums.where((a) => a.key == albumKey).firstOrNull;
         if (al == null) {
           return Scaffold(
+            bottomNavigationBar: MiniPlayer(player: player),
             appBar: AppBar(actions: [CastButton(player: player)]),
             body: const _Empty(text: 'Este álbum ya no está en la biblioteca.'),
           );
@@ -643,6 +704,7 @@ class AlbumPage extends StatelessWidget {
         final tracks = al.tracks;
         final accounts = {for (final t in tracks) t.account.title}.join(', ');
         return Scaffold(
+            bottomNavigationBar: MiniPlayer(player: player),
           appBar: AppBar(
             title: Text(al.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [

@@ -14,27 +14,32 @@
 | URL publicada | https://luchorcompartidos.github.io/reproductor/ |
 | Tipo | Flutter: APK (Android 7.0+) + Windows (.exe) + web |
 | Estado | Prototipo (MVP completo en v0.0.10) |
-| Última versión (Release) | v0.1.1 — 2026-12-12 |
-| Se conecta con | Google Drive (mismo proyecto de Google Cloud que multigdrive); Releases de GitHub |
+| Última versión (Release) | v0.1.2 — 2026-12-12 |
+| Se conecta con | Google Drive (mismo proyecto de Google Cloud que multigdrive); Releases de GitHub; parlantes Google Cast y UPnP/DLNA (Sonos) |
 | Dispositivos viejos (Android 5/6) | No (Android 7.0 o superior) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md, sección «GitHub Actions: Flutter en Windows» |
 
 ## 2. Etapa actual
-**Etapa 8 de la actualización por plataforma — primera prueba real de `plantilla/actualizador_flutter.dart` e `instalador-windows.iss`**
-- Objetivo: con la app abierta, avisar cuando sale una Release y actualizar desde el aviso (Windows con setup y portable, APK y web).
-- En curso: v0.1.1 corrige el script de Windows antes de la prueba; falta la prueba del usuario.
+**Etapa 9 — Actualizar, Subir, archivos locales, reproductor al pie y arreglo de Sonos (v0.1.2)**
+- Objetivo: botón Actualizar por cuenta y para todas; subir audios (archivos o carpeta) a cualquier carpeta de una cuenta; mapear audios del dispositivo como «archivo Local»; reproductor compacto al pie de todas las pantallas; transmitir a Sonos (UPnP/DLNA).
+- En curso: v0.1.2 publicada; falta la prueba del usuario. Sirve también como prueba del actualizador de la Etapa 8 (instalar v0.1.1 y actualizar a v0.1.2 desde el aviso).
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
-1. Prueba del usuario: instalar **v0.1.1** (setup, portable y APK; la web ya la tiene) y después sacar una Release de prueba (*Run workflow* → patch, sale v0.1.2). Instalar v0.1.0 no sirve: la actualización la hace el código de la versión instalada, y v0.1.0 tiene el error de Windows. Listo cuando:
-   - Android: aparece el aviso (al abrir, al volver a la app o a los 30 min) y «Descargar» baja `reproductor.apk` y abre el instalador.
-   - Windows instalado con el setup: «Actualizar» cierra la app, instala en silencio y la vuelve a abrir. Windows portable (.zip): lo mismo, reemplazando los archivos.
-   - Web: «Recargar» trae la versión nueva.
-   - La fila de Reproductor en `ESTANDAR-VERSIONES.md` del repo home queda en «probada».
-   Lo que falle se corrige en la app **y** en `plantilla/actualizador_flutter.dart` del repo home.
-- Dudas abiertas: si alguna vez se instaló «para todos los usuarios» (en Archivos de programa, con permiso de administrador), la actualización silenciosa instala una copia aparte para el usuario; en ese caso, desinstalar la vieja.
+1. Prueba del usuario de **v0.1.2**. Listo cuando:
+   - **Subir**: desde una carpeta de una cuenta, «Subir aquí» → archivos o carpeta (Android/Windows; en la web, solo archivos). La primera vez pide en Google el permiso para modificar archivos (elegir la misma cuenta). Lo subido aparece y suena.
+   - **Archivos locales**: Biblioteca → Carpetas → «Archivos locales» → Agregar carpeta o archivos; suenan, se suman a listas y se ven marcados «archivo Local». No hay en la web.
+   - **Actualizar**: dentro de una cuenta actualiza solo esa (también en el menú de la cuenta); fuera (botón de arriba en Biblioteca o Cuentas) actualiza todas y vuelve a leer las carpetas locales. Muestra el resultado.
+   - **Reproductor al pie** en todas las pantallas (carpetas, artista, álbum, listas, descargas, archivos locales).
+   - **Sonos Move 2** conecta y suena.
+   - **Actualizador (Etapa 8)**: con v0.1.1 instalada, el aviso ofrece v0.1.2 y actualiza (setup, portable, APK, web). Si funciona, la fila de Reproductor en `ESTANDAR-VERSIONES.md` del repo home pasa a «probada»; lo que falle se corrige en la app **y** en `plantilla/actualizador_flutter.dart`.
+- Dudas abiertas: si alguna vez se instaló «para todos los usuarios», la actualización silenciosa instala una copia aparte; en ese caso, desinstalar la vieja.
+- Archivos locales: no se leen sus etiquetas ni carátulas (título del nombre del archivo, álbum de la carpeta); queda para más adelante si hace falta.
 - Web: no tiene todavía la recarga sola al abrir (primeros 8 s) ni service worker propio; queda para cuando se trabaje la web.
 
 ## 4. Decisiones vigentes
+- 2026-12-12 Subir usa el permiso `drive` completo, pedido recién al subir por primera vez (`Config.writeScope`, con `include_granted_scopes`); las cuentas se siguen conectando solo con lectura. Subida reanudable; una carpeta se recrea con su nombre y subcarpetas, y solo se suben audios (`lib/audio_ext.dart`).
+- 2026-12-12 Archivos locales: cuenta ficticia `local` (título «archivo Local», `lib/local_files.dart`); las carpetas se leen en su lugar (Android pide permiso de audio) y los archivos sueltos en Android se copian dentro de la app. No se descargan ni se suben; en las listas quedan como `e: local` (en otro equipo no aparecen).
+- 2026-12-12 UPnP: si la descripción no trae `URLBase` (Sonos), las direcciones de control se completan con la dirección del dispositivo.
 - 2026-12-12 El aviso de versión nueva usa `lib/actualizador.dart` (copia de `plantilla/actualizador_flutter.dart`), con la versión de `Config.appVersion` (`--dart-define=APP_VERSION`), sin `package_info_plus`. El Changelog del número de versión sigue en `lib/updates.dart`.
 - 2026-12-12 El `.ps1` que actualiza en Windows se guarda con BOM (si no, Windows PowerShell 5.1 rompe rutas con tildes o ñ) y, si el setup falla, vuelve a abrir la versión que estaba y la página del Release.
 - 2026-12-12 Cada Release suma copias con nombre fijo: `reproductor.apk`, `reproductor-setup.exe` y `reproductor-windows.zip` (además de las que llevan el número).

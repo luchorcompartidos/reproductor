@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'accounts.dart';
 import 'drive_index.dart';
+import 'local_files.dart';
 import 'offline.dart';
 import 'playlists.dart';
 import 'tag_store.dart';
@@ -60,6 +61,9 @@ class Track {
   late final String sortKey = normalize(title);
   late final String searchKey = normalize('${item.name} $title $artist $album $folder');
   bool get hasCover => tag?.cover == true;
+
+  /// Archivo del equipo (no está en ninguna cuenta de Google).
+  bool get isLocal => account.email == localEmail;
 }
 
 class Album {
@@ -119,6 +123,19 @@ class Library extends ChangeNotifier {
     offline = o;
     o.addListener(notifyListeners);
   }
+  /// Archivos del equipo mapeados sin subirlos ("archivo Local").
+  LocalStore? local;
+
+  void attachLocal(LocalStore l) {
+    local = l;
+    l.addListener(_changed);
+  }
+
+  bool get hasLocal => local?.supported == true;
+
+  /// Ruta del equipo para reproducir: el archivo local o la descarga sin conexión.
+  String? playablePath(Track t) => t.isLocal ? t.item.id : offline?.localPath(t);
+
   final Map<String, String> errors = {};
   final Set<String> _running = {}; // cuentas que se están leyendo ahora
   List<Track>? _tracks;
@@ -147,30 +164,58 @@ class Library extends ChangeNotifier {
     await indexes.loadAll(emails);
     await tags.load(emails);
     _changed();
-    await refreshAll();
+    if (hasLocal) {
+      await local!.load();
+      await local!.scan();
+    }
+    await refreshAll(includeLocal: false);
   }
 
-  Future<void> refreshAll() async {
+  /// Pone al día todas las cuentas (y vuelve a leer las carpetas locales).
+  /// Devuelve un resumen para mostrar.
+  Future<String> refreshAll({bool includeLocal = true}) async {
+    final parts = <String>[];
     for (final a in List.of(store.accounts)) {
-      await _refresh(a);
+      parts.add('${a.title}: ${_describe(a, await _refresh(a))}');
+    }
+    if (includeLocal && hasLocal && local!.sources.isNotEmpty) {
+      await local!.scan();
+      parts.add('Archivos locales: ${local!.files.length}');
     }
     unawaited(scanTags());
+    return parts.isEmpty ? 'No hay cuentas para actualizar' : parts.join('\n');
   }
 
   /// Lee solo los cambios; si no hay índice (o no se puede), lo arma completo.
-  Future<void> refresh(Account a) async {
-    await _refresh(a);
+  /// Devuelve un resumen para mostrar.
+  Future<String> refresh(Account a) async {
+    final n = await _refresh(a);
     unawaited(scanTags());
+    return '${a.title}: ${_describe(a, n)}';
   }
 
-  Future<void> _refresh(Account a) async {
-    if (!_running.add(a.email)) return;
+  String _describe(Account a, int? n) {
+    final err = errors[a.email];
+    if (err != null) return err;
+    if (n == null) return 'ya se estaba actualizando';
+    if (n < 0) return 'releída completa · ${countFor(a)} canciones';
+    if (n == 0) return 'sin cambios · ${countFor(a)} canciones';
+    return '$n ${n == 1 ? 'cambio' : 'cambios'} · ${countFor(a)} canciones';
+  }
+
+  /// Cambios leídos (-1 = se releyó completa); null si ya se estaba actualizando.
+  Future<int?> _refresh(Account a) async {
+    if (!_running.add(a.email)) return null;
     errors.remove(a.email);
+    var n = 0;
     try {
       await tags.load([a.email]);
-      final n = await indexes.update(a.email, () => store.tokenFor(a), notifyListeners);
-      if (n == null) {
+      final c = await indexes.update(a.email, () => store.tokenFor(a), notifyListeners);
+      if (c == null) {
         await indexes.build(a.email, () => store.tokenFor(a), notifyListeners);
+        n = -1;
+      } else {
+        n = c;
       }
     } catch (e) {
       errors[a.email] = e is NeedsReconnect ? 'Hay que volver a conectar esta cuenta' : '$e';
@@ -178,6 +223,7 @@ class Library extends ChangeNotifier {
       _running.remove(a.email);
     }
     _changed();
+    return n;
   }
 
   /// Vuelve a leer toda la música de la cuenta.
@@ -224,6 +270,7 @@ class Library extends ChangeNotifier {
 
   /// Carpetas desde arriba hasta la que contiene la canción.
   String pathOf(Track t) {
+    if (t.isLocal) return t.item.parent ?? '';
     final idx = indexOf(t.account);
     final p = idx?.parentOf[t.item.id];
     if (idx == null || p == null) return t.folder;
@@ -266,9 +313,17 @@ class Library extends ChangeNotifier {
         out.add(_make(a, idx, it));
       }
     }
+    out.addAll(localTracks);
     out.sort((x, y) => x.sortKey.compareTo(y.sortKey));
     return _tracks = out;
   }
+
+  /// Archivos locales como canciones (cuenta "archivo Local").
+  List<Track> get localTracks => [
+        for (final f in local?.files ?? const <LocalFile>[])
+          Track(localAccount, f.item, f.folderName,
+              folderId: f.item.parent ?? '', fallbackArtist: f.artistDir),
+      ];
 
   /// Álbumes (por etiquetas; sin etiquetas, cada carpeta es un álbum).
   List<Album> get albums {
@@ -318,6 +373,7 @@ class Library extends ChangeNotifier {
   @override
   void dispose() {
     tags.removeListener(_changed);
+    local?.removeListener(_changed);
     super.dispose();
   }
 }

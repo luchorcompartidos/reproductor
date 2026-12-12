@@ -15,6 +15,7 @@ import 'auth/auth.dart' as auth;
 import 'config.dart';
 import 'library.dart';
 import 'library_page.dart';
+import 'local_files.dart';
 import 'offline.dart';
 import 'offline_page.dart';
 import 'player.dart';
@@ -40,6 +41,7 @@ Future<void> main() async {
   final offline = OfflineStore(store);
   await offline.load();
   library.attachOffline(offline);
+  library.attachLocal(LocalStore());
   await setupBackgroundAudio(player);
   runApp(ReproductorApp(
       store: store, library: library, player: player, lists: lists, pending: pending));
@@ -180,6 +182,24 @@ class _HomePageState extends State<HomePage> {
       _snack('Error: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  bool _updating = false;
+
+  /// Botón "Actualizar" fuera de una cuenta: todas las cuentas (y los archivos locales).
+  Future<void> _updateAll() async {
+    setState(() => _updating = true);
+    try {
+      for (final a in List.of(store.accounts)) {
+        await store.refreshQuota(a);
+      }
+      final msg = await _library.refreshAll();
+      _snack('Actualizado\n$msg');
+    } catch (e) {
+      _snack('Error al actualizar: $e');
+    } finally {
+      if (mounted) setState(() => _updating = false);
     }
   }
 
@@ -477,19 +497,14 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           IconButton(
-            tooltip: switch (_tab) {
-              0 => 'Actualizar la biblioteca',
-              1 => 'Sincronizar las listas',
-              _ => 'Revisar cuentas',
-            },
-            onPressed: _busy
+            tooltip: _tab == 1 ? 'Sincronizar las listas' : 'Actualizar todas las cuentas',
+            onPressed: (_busy || _updating)
                 ? null
-                : switch (_tab) {
-                    0 => () => _library.refreshAll(),
-                    1 => () => _lists.sync(),
-                    _ => _refreshAll,
-                  },
-            icon: const Icon(Icons.refresh),
+                : (_tab == 1 ? () => _lists.sync() : _updateAll),
+            icon: _updating
+                ? const SizedBox(
+                    width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.refresh),
           ),
         ],
         bottom: PreferredSize(
@@ -596,6 +611,8 @@ class _HomePageState extends State<HomePage> {
                           _probeMusic(a);
                         case 'main':
                           _lists.setMain(a);
+                        case 'update':
+                          _library.refresh(a).then(_snack);
                         case 'reread':
                           _library.rebuild(a);
                         case 'alias':
@@ -609,6 +626,7 @@ class _HomePageState extends State<HomePage> {
                     itemBuilder: (_) => const [
                       PopupMenuItem(
                           value: 'main', child: Text('Guardar las listas en esta cuenta')),
+                      PopupMenuItem(value: 'update', child: Text('Actualizar')),
                       PopupMenuItem(value: 'probe', child: Text('Probar acceso a la música')),
                       PopupMenuItem(value: 'reread', child: Text('Volver a leer su música')),
                       PopupMenuItem(value: 'alias', child: Text('Cambiar alias')),

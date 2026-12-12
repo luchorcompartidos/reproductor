@@ -96,6 +96,7 @@ class OfflineStore extends ChangeNotifier {
     if (!supported) return 0;
     var n = 0;
     for (final t in tracks) {
+      if (t.isLocal) continue; // ya está en el equipo
       final k = offlineKey(t.account.email, t.item.id);
       if (entries.containsKey(k) || progress.containsKey(k)) continue;
       progress[k] = -1;

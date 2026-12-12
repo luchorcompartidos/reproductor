@@ -32,6 +32,11 @@ def android():
         patch(m, "<application", '<application android:usesCleartextTraffic="true"')
     # Segundo plano (audio_service): permisos, servicio y botones multimedia
     s = open(m, encoding="utf-8").read()
+    # Archivos locales y subir carpetas: leer la música del teléfono
+    if "READ_MEDIA_AUDIO" not in s:
+        patch(m, "<application", '<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n'
+              '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <application')
+        s = open(m, encoding="utf-8").read()
     for perm in ["WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"]:
         if f"android.permission.{perm}\"" not in s:
             patch(m, "<application", f'<uses-permission android:name="android.permission.{perm}" />\n    <application')

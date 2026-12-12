@@ -167,7 +167,7 @@ class PlayerController extends ChangeNotifier {
     final ext = dot > 0 ? name.substring(dot + 1).toLowerCase() : 'mp3';
     final cover = t.hasCover ? library.tags.coverUri(t.item.id) : null;
     final src = cast.MediaSource(
-      localPath: library.offline?.localPath(t),
+      localPath: library.playablePath(t),
       remote: () async {
         final token = await library.store.tokenFor(t.account);
         return (
@@ -428,7 +428,7 @@ class PlayerController extends ChangeNotifier {
       // Sin stop(): así el servicio de segundo plano no se corta entre canciones.
       await _player.pause();
       // Descargada: suena el archivo del equipo (no hace falta conexión).
-      final local = kIsWeb ? null : library.offline?.localPath(t);
+      final local = kIsWeb ? null : library.playablePath(t);
       if (local != null) {
         await _player.setAudioSource(AudioSource.file(local), initialPosition: at);
         if (seq != _seq) return;

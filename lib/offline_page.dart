@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 
 import 'accounts.dart';
 import 'library.dart';
+import 'local_files.dart';
 import 'library_page.dart';
 import 'offline.dart';
 import 'player.dart';
+import 'player_page.dart';
 
 /// Descarga las que faltan; si ya están todas, ofrece quitarlas.
-Future<void> downloadAll(BuildContext context, Library library, List<Track> tracks) async {
+Future<void> downloadAll(BuildContext context, Library library, List<Track> all0) async {
+  final tracks = all0.where((t) => !t.isLocal).toList();
   final off = library.offline;
   if (off == null || !off.supported || tracks.isEmpty) return;
   final messenger = ScaffoldMessenger.of(context);
@@ -41,7 +44,8 @@ Future<void> downloadAll(BuildContext context, Library library, List<Track> trac
 }
 
 /// Botón "descargar todo" para las barras de arriba (solo Android y Windows).
-Widget? downloadAllButton(BuildContext context, Library library, List<Track> tracks) {
+Widget? downloadAllButton(BuildContext context, Library library, List<Track> all0) {
+  final tracks = all0.where((t) => !t.isLocal).toList();
   final off = library.offline;
   if (off == null || !off.supported) return null;
   final all = tracks.isNotEmpty && tracks.every(off.isDownloaded);
@@ -60,6 +64,7 @@ class OfflineBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (track.isLocal) return const LocalChip();
     final off = library.offline;
     if (off == null || !off.supported) return const SizedBox.shrink();
     final p = off.progressOf(track);
@@ -95,6 +100,7 @@ class DownloadsPage extends StatelessWidget {
         final tracks = [for (final e in list) library.trackByKey(e.email, e.id)];
         final playable = tracks.whereType<Track>().toList();
         return Scaffold(
+            bottomNavigationBar: MiniPlayer(player: player),
           appBar: AppBar(
             title: const Text('Descargas'),
             actions: [
@@ -193,6 +199,28 @@ class DownloadsPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Marca de los archivos del equipo (no están en Google).
+class LocalChip extends StatelessWidget {
+  const LocalChip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Está solo en este dispositivo; no se subió a Google',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(localLabel,
+            style: TextStyle(fontSize: 11, color: scheme.onSecondaryContainer)),
+      ),
     );
   }
 }

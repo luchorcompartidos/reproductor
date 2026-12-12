@@ -66,7 +66,7 @@ class MiniPlayer extends StatelessWidget {
                                       ? 'Cargando…'
                                       : player.casting
                                           ? 'En ${player.castDevice!.name} · ${t.artist}'
-                                          : '${t.artist} · ${t.album}'),
+                                          : '${t.isLocal ? 'archivo Local · ' : ''}${t.artist} · ${t.album}'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

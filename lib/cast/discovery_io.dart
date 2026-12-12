@@ -205,7 +205,11 @@ Future<CastDevice?> _describe(String location) async {
     final res = await http.get(loc).timeout(const Duration(seconds: 4));
     if (res.statusCode != 200) return null;
     final xml = utf8.decode(res.bodyBytes, allowMalformed: true);
-    final base = Uri.tryParse(_tag(xml, 'URLBase') ?? '') ?? loc;
+    // URLBase es opcional (Sonos no la manda): si falta o no trae host, la base
+    // es la dirección de la descripción. Uri.tryParse('') no da null: da una
+    // Uri vacía, y con eso el control quedaba sin host.
+    final ub = Uri.tryParse(_tag(xml, 'URLBase') ?? '');
+    final base = (ub != null && ub.hasScheme && ub.host.isNotEmpty) ? ub : loc;
     String? av, rc;
     for (final m in RegExp(r'<(?:\w+:)?service>([\s\S]*?)</(?:\w+:)?service>').allMatches(xml)) {
       final s = m.group(1)!;

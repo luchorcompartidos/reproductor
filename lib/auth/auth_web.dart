@@ -17,7 +17,7 @@ String _redirectUri() {
 }
 
 /// Redirige a Google; al volver, [consumeRedirectResult] toma el acceso.
-Future<AuthResult?> signInNewAccount({String scope = Config.scope}) async {
+Future<AuthResult?> signInNewAccount({String scope = Config.scope, String? hint}) async {
   final state = randomString(24);
   web.window.sessionStorage.setItem('rep_state', state);
   final url = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
@@ -28,6 +28,7 @@ Future<AuthResult?> signInNewAccount({String scope = Config.scope}) async {
     'include_granted_scopes': 'true',
     'state': state,
     'prompt': 'select_account',
+    if (hint != null) 'login_hint': hint,
   });
   web.window.location.href = url.toString();
   return null;

@@ -21,4 +21,8 @@ class Config {
   static const scope = 'https://www.googleapis.com/auth/drive.readonly '
       'https://www.googleapis.com/auth/drive.appdata '
       'https://www.googleapis.com/auth/drive.file';
+
+  /// Para subir música a cualquier carpeta: se pide recién cuando se usa "Subir"
+  /// (Google suma este permiso a los que la cuenta ya tenía).
+  static const writeScope = '$scope https://www.googleapis.com/auth/drive';
 }

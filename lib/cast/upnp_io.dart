@@ -36,6 +36,13 @@ class UpnpSession implements RemoteSession {
     return s;
   }
 
+  /// Por si el dispositivo informó el control sin host (o quedó guardado así).
+  Uri _abs(String url) {
+    final u = Uri.parse(url);
+    if (u.hasScheme && u.host.isNotEmpty) return u;
+    return Uri(scheme: 'http', host: device.host, port: device.port).resolveUri(u);
+  }
+
   Future<String> _soap(String url, String service, String action, Map<String, String> args) async {
     final body = StringBuffer()
       ..write('<?xml version="1.0" encoding="utf-8"?>')
@@ -45,7 +52,7 @@ class UpnpSession implements RemoteSession {
     args.forEach((k, v) => body.write('<$k>${_esc(v)}</$k>'));
     body.write('</u:$action></s:Body></s:Envelope>');
     final res = await _client
-        .post(Uri.parse(url),
+        .post(_abs(url),
             headers: {
               'Content-Type': 'text/xml; charset="utf-8"',
               'SOAPACTION': '"$service#$action"',

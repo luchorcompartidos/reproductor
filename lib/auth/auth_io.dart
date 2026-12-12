@@ -78,7 +78,7 @@ Future<AuthResult> _exchange(String code, String verifier, String redirect) asyn
   return AuthResult.fromToken(jsonDecode(res.body) as Map<String, dynamic>);
 }
 
-Uri _authUrl(String redirect, String verifier, String state, String scope) =>
+Uri _authUrl(String redirect, String verifier, String state, String scope, [String? hint]) =>
     Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
       'client_id': _clientId,
       'redirect_uri': redirect,
@@ -90,17 +90,18 @@ Uri _authUrl(String redirect, String verifier, String state, String scope) =>
       'state': state,
       'access_type': 'offline',
       'prompt': 'select_account consent',
+      if (hint != null) 'login_hint': hint,
     });
 
 /// Abre el navegador para elegir una cuenta de Google.
 /// En Windows devuelve la cuenta; en Android llega luego por [authResults].
-Future<AuthResult?> signInNewAccount({String scope = Config.scope}) async {
+Future<AuthResult?> signInNewAccount({String scope = Config.scope, String? hint}) async {
   final verifier = randomString(64);
   if (Platform.isAndroid) {
     final state = 'a_${randomString(24)}';
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_pkceKey, jsonEncode({'state': state, 'verifier': verifier}));
-    await launchUrl(_authUrl(Config.webRedirect, verifier, state, scope),
+    await launchUrl(_authUrl(Config.webRedirect, verifier, state, scope, hint),
         mode: LaunchMode.externalApplication);
     return null;
   }
@@ -127,7 +128,7 @@ Future<AuthResult?> signInNewAccount({String scope = Config.scope}) async {
   });
 
   try {
-    await launchUrl(_authUrl(redirect, verifier, state, scope), mode: LaunchMode.externalApplication);
+    await launchUrl(_authUrl(redirect, verifier, state, scope, hint), mode: LaunchMode.externalApplication);
     final q = await completer.future.timeout(const Duration(minutes: 5));
     if (q['state'] != state || q['code'] == null) return null;
     return await _exchange(q['code']!, verifier, redirect);
