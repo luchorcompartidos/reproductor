@@ -8,6 +8,7 @@ import 'accounts.dart';
 import 'drive_index.dart';
 import 'library.dart';
 import 'offline_page.dart';
+import 'nav.dart';
 import 'player.dart';
 import 'upload_ui.dart';
 import 'local_files.dart';
@@ -287,7 +288,7 @@ class FolderPage extends StatelessWidget {
         final idx = library.indexOf(account);
         if (idx == null) {
           return Scaffold(
-            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
+            bottomNavigationBar: AppNavBar(player: player),
             appBar: AppBar(actions: [CastButton(player: player)], title: Text(account.title)),
             body: const _Empty(text: 'La música de esta cuenta no está disponible.'),
           );
@@ -303,14 +304,23 @@ class FolderPage extends StatelessWidget {
         final path = id == null
             ? account.email
             : '${account.title} / ${idx.pathTo(id).map((f) => f.name).join(' / ')}';
+        final marked = library.marks?.isBookmarked(account.email, id) == true;
 
         return Scaffold(
-            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
+            bottomNavigationBar: AppNavBar(player: player),
           appBar: AppBar(
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Row(children: [
+                  if (marked)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Icon(Icons.bookmark,
+                          size: 18, color: Theme.of(context).colorScheme.primary),
+                    ),
+                  Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ]),
                 Text(path,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -348,10 +358,15 @@ class FolderPage extends StatelessWidget {
               ),
               PopupMenuButton<String>(
                 onSelected: (v) {
+                  if (v == 'mark') library.marks!.toggleBookmark(account.email, id, title);
                   if (v == 'list') addToPlaylist(context, library.lists!, _allSongs(idx));
                   if (v == 'down') downloadAll(context, library, _allSongs(idx));
                 },
                 itemBuilder: (_) => [
+                  if (library.marks != null)
+                    PopupMenuItem(
+                        value: 'mark',
+                        child: Text(marked ? 'Quitar de Marcadores' : 'Agregar a Marcadores')),
                   if (library.lists != null)
                     const PopupMenuItem(value: 'list', child: Text('Agregar todo a una lista')),
                   if (library.offline?.supported == true)
@@ -379,7 +394,23 @@ class FolderPage extends StatelessWidget {
                         leading: Icon(Icons.folder, color: Color(account.color)),
                         title: Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: Text('${f.files} ${f.files == 1 ? 'canción' : 'canciones'}'),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                          if (library.marks?.isBookmarked(account.email, f.id) == true)
+                            Icon(Icons.bookmark,
+                                size: 18, color: Theme.of(context).colorScheme.primary),
+                          const Icon(Icons.chevron_right),
+                        ]),
+                        onLongPress: library.marks == null
+                            ? null
+                            : () {
+                                final m = library.marks!;
+                                final was = m.isBookmarked(account.email, f.id);
+                                m.toggleBookmark(account.email, f.id, f.name);
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                    content: Text(was
+                                        ? 'Quitada de Marcadores: ${f.name}'
+                                        : 'Agregada a Marcadores: ${f.name}')));
+                              },
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute<void>(
@@ -414,13 +445,21 @@ class TrackTile extends StatelessWidget {
 
   /// Dentro de un álbum: número de pista en lugar de la carátula.
   final bool hideCover;
+
+  /// Segunda línea con la cuenta y la carpeta (por defecto, cuando se mezclan cuentas).
+  final bool? showLocation;
+
+  /// Botón extra a la derecha (por ejemplo, quitar de Recientes o Favoritos).
+  final Widget? extra;
   const TrackTile(
       {super.key,
       required this.library,
       required this.track,
       required this.showAccount,
       required this.onPlay,
-      this.hideCover = false});
+      this.hideCover = false,
+      this.showLocation,
+      this.extra});
 
   @override
   Widget build(BuildContext context) {
@@ -428,6 +467,7 @@ class TrackTile extends StatelessWidget {
     final details = '${track.isLocal ? '$localLabel · ' : ''}${trackFormat(it)} · ${formatBytes(it.size)}';
     final hasArtist = track.tag?.artist != null || track.tag?.albumArtist != null;
     final number = track.tag?.track;
+    final location = showLocation ?? showAccount;
     return ListTile(
       leading: showAccount
           ? CoverImage(library: library, track: track, size: 40)
@@ -441,16 +481,19 @@ class TrackTile extends StatelessWidget {
               : CoverImage(library: library, track: track, size: 40)),
       title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        showAccount
-            ? '${track.isLocal ? '$localLabel · ' : ''}${track.artist} · ${track.album}'
-            : (hasArtist && !hideCover ? '${track.artist} · $details' : details),
-        maxLines: 1,
+        '${showAccount ? '${track.artist} · ${track.album}' : (hasArtist && !hideCover ? '${track.artist} · $details' : details)}'
+        '${location ? '\n${library.locationOf(track)}' : ''}',
+        maxLines: location ? 2 : 1,
         overflow: TextOverflow.ellipsis,
       ),
+      isThreeLine: location,
       onTap: onPlay,
       onLongPress: () => showTrackSheet(context, library, track, onPlay: onPlay),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (extra == null && library.marks?.isFavorite(track) == true)
+          Icon(Icons.star, size: 18, color: Theme.of(context).colorScheme.primary),
         OfflineBadge(library: library, track: track),
+        if (extra != null) extra!,
         IconButton(
           tooltip: 'Detalle',
           icon: const Icon(Icons.info_outline),
@@ -506,6 +549,17 @@ void showTrackSheet(BuildContext context, Library library, Track t, {VoidCallbac
                     },
                     icon: const Icon(Icons.play_arrow),
                     label: const Text('Reproducir'),
+                  ),
+                if (library.marks != null)
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      library.marks!.toggleFavorite(t);
+                    },
+                    icon: Icon(library.marks!.isFavorite(t) ? Icons.star : Icons.star_border),
+                    label: Text(library.marks!.isFavorite(t)
+                        ? 'Quitar de Favoritos'
+                        : 'Agregar a Favoritos'),
                   ),
                 if (library.lists != null)
                   FilledButton.tonalIcon(
@@ -640,7 +694,7 @@ class ArtistPage extends StatelessWidget {
         final ar = library.artists.where((a) => normalize(a.name) == key).firstOrNull;
         final tracks = ar?.tracks ?? const <Track>[];
         return Scaffold(
-            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
+            bottomNavigationBar: AppNavBar(player: player),
           appBar: AppBar(
             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
@@ -696,15 +750,19 @@ class AlbumPage extends StatelessWidget {
         final al = library.albums.where((a) => a.key == albumKey).firstOrNull;
         if (al == null) {
           return Scaffold(
-            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
+            bottomNavigationBar: AppNavBar(player: player),
             appBar: AppBar(actions: [CastButton(player: player)]),
             body: const _Empty(text: 'Este álbum ya no está en la biblioteca.'),
           );
         }
         final tracks = al.tracks;
-        final accounts = {for (final t in tracks) t.account.title}.join(', ');
+        // Si todo está en una misma carpeta, la ubicación va arriba; si no, en cada canción.
+        final mixed = {for (final t in tracks) '${t.account.email}|${t.folderId}'}.length > 1;
+        final accounts = mixed
+            ? {for (final t in tracks) t.account.title}.join(', ')
+            : (tracks.isEmpty ? '' : library.locationOf(tracks.first));
         return Scaffold(
-            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
+            bottomNavigationBar: AppNavBar(player: player),
           appBar: AppBar(
             title: Text(al.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
@@ -761,6 +819,7 @@ class AlbumPage extends StatelessWidget {
                   track: tracks[i],
                   showAccount: false,
                   hideCover: true,
+                  showLocation: mixed,
                   onPlay: () => player.playList(tracks, i),
                 ),
             ],

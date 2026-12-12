@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'library.dart';
 import 'library_page.dart';
+import 'nav.dart';
 import 'player.dart';
 import 'playlists_page.dart';
 
@@ -113,23 +114,32 @@ class NowPlayingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: player,
+      animation: Listenable.merge([player, player.library.marks]),
       builder: (context, _) {
         final t = player.current;
         final scheme = Theme.of(context).colorScheme;
         if (t == null) {
           return Scaffold(
+            bottomNavigationBar: AppNavBar(player: player, showMini: false),
             appBar: AppBar(actions: [CastButton(player: player)]),
             body: const Center(child: Text('No hay nada sonando.')),
           );
         }
         final queue = player.upcoming;
         final library = player.library;
+        final marks = library.marks;
         return Scaffold(
+          bottomNavigationBar: AppNavBar(player: player, showMini: false),
           appBar: AppBar(
             title: const Text('Reproduciendo'),
             actions: [
               CastButton(player: player),
+              if (marks != null)
+                IconButton(
+                  tooltip: marks.isFavorite(t) ? 'Quitar de Favoritos' : 'Agregar a Favoritos',
+                  icon: Icon(marks.isFavorite(t) ? Icons.star : Icons.star_border),
+                  onPressed: () => marks.toggleFavorite(t),
+                ),
               if (library.lists != null)
                 IconButton(
                   tooltip: 'Agregar a lista',
@@ -153,7 +163,7 @@ class NowPlayingPage extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: 2),
-              Text('${library.pathOf(t)} · ${t.account.title}',
+              Text(library.locationOf(t),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -236,6 +246,7 @@ class NowPlayingPage extends StatelessWidget {
               for (var i = 0; i < queue.length && i < player.queuePosition + 51; i++)
                 if (i >= player.queuePosition - 3)
                   _QueueTile(
+                    location: library.locationOf(queue[i]),
                     track: queue[i],
                     current: i == player.queuePosition,
                     played: i < player.queuePosition,
@@ -257,11 +268,13 @@ class NowPlayingPage extends StatelessWidget {
 
 class _QueueTile extends StatelessWidget {
   final Track track;
+  final String location;
   final bool current;
   final bool played;
   final VoidCallback onTap;
   const _QueueTile(
-      {required this.track, required this.current, required this.played, required this.onTap});
+      {required this.track,
+      required this.location, required this.current, required this.played, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -277,8 +290,9 @@ class _QueueTile extends StatelessWidget {
           style: TextStyle(
               fontWeight: current ? FontWeight.bold : null,
               color: played ? scheme.outline : null)),
-      subtitle: Text('${track.artist} · ${track.album}',
-          maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text('${track.artist} · ${track.album}\n$location',
+          maxLines: 2, overflow: TextOverflow.ellipsis),
+      isThreeLine: true,
       onTap: onTap,
     );
   }

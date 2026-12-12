@@ -6,6 +6,7 @@ import 'library.dart';
 import 'local_files.dart';
 import 'library_page.dart';
 import 'offline.dart';
+import 'nav.dart';
 import 'player.dart';
 import 'player_page.dart';
 
@@ -100,7 +101,7 @@ class DownloadsPage extends StatelessWidget {
         final tracks = [for (final e in list) library.trackByKey(e.email, e.id)];
         final playable = tracks.whereType<Track>().toList();
         return Scaffold(
-            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
+            bottomNavigationBar: AppNavBar(player: player),
           appBar: AppBar(
             title: const Text('Descargas'),
             actions: [
@@ -183,9 +184,11 @@ class DownloadsPage extends StatelessWidget {
                   subtitle: Text(
                       tracks[i] == null
                           ? 'Ya no está en la biblioteca · ${formatBytes(list[i].size)}'
-                          : '${tracks[i]!.artist} · ${formatBytes(list[i].size)}',
-                      maxLines: 1,
+                          : '${tracks[i]!.artist} · ${formatBytes(list[i].size)}\n'
+                              '${library.locationOf(tracks[i]!)}',
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis),
+                  isThreeLine: tracks[i] != null,
                   onTap: tracks[i] == null
                       ? null
                       : () => player.playList(playable, playable.indexOf(tracks[i]!)),

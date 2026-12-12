@@ -6,6 +6,7 @@ import 'cast_ui.dart';
 import 'library.dart';
 import 'library_page.dart';
 import 'local_files.dart';
+import 'nav.dart';
 import 'player.dart';
 import 'player_page.dart';
 import 'playlists_page.dart';
@@ -66,7 +67,7 @@ class LocalPage extends StatelessWidget {
           });
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
-          bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
+          bottomNavigationBar: AppNavBar(player: player),
           appBar: AppBar(
             title: const Text('Archivos locales'),
             actions: [

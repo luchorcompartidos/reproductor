@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'accounts.dart';
 import 'drive_index.dart';
 import 'local_files.dart';
+import 'marks.dart';
 import 'offline.dart';
 import 'playlists.dart';
 import 'tag_store.dart';
@@ -123,6 +124,14 @@ class Library extends ChangeNotifier {
     offline = o;
     o.addListener(notifyListeners);
   }
+  /// Recientes, Favoritos y Marcadores (se asigna al iniciar la app).
+  MarksStore? marks;
+
+  void attachMarks(MarksStore m) {
+    marks = m;
+    m.addListener(notifyListeners);
+  }
+
   /// Archivos del equipo mapeados sin subirlos ("archivo Local").
   LocalStore? local;
 
@@ -275,6 +284,13 @@ class Library extends ChangeNotifier {
     final p = idx?.parentOf[t.item.id];
     if (idx == null || p == null) return t.folder;
     return idx.pathTo(p).map((f) => f.name).join(' / ');
+  }
+
+  /// Dónde está: cuenta (o "archivo Local") y carpetas.
+  String locationOf(Track t) {
+    final path = pathOf(t);
+    final who = t.isLocal ? localLabel : t.account.title;
+    return path.isEmpty ? who : '$who · $path';
   }
 
   Track trackFor(Account a, DriveItem it) => _make(a, indexOf(a), it);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'library.dart';
 import 'library_page.dart';
 import 'offline_page.dart';
+import 'nav.dart';
 import 'player.dart';
 import 'player_page.dart';
 import 'playlists.dart';
@@ -202,7 +203,7 @@ class PlaylistPage extends StatelessWidget {
         final p = lists.byId(playlistId);
         if (p == null) {
           return Scaffold(
-            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
+            bottomNavigationBar: AppNavBar(player: player),
             appBar: AppBar(actions: [CastButton(player: player)]),
             body: const Center(child: Text('Esta lista ya no existe.')),
           );
@@ -211,7 +212,7 @@ class PlaylistPage extends StatelessWidget {
         final tracks = [for (final i in items) library.trackByKey(i.email, i.id)];
         final playable = tracks.whereType<Track>().toList();
         return Scaffold(
-            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
+            bottomNavigationBar: AppNavBar(player: player),
           appBar: AppBar(
             title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
@@ -299,8 +300,9 @@ class PlaylistPage extends StatelessWidget {
                       key: key,
                       leading: CoverImage(library: library, track: t, size: 40),
                       title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${t.artist} · ${t.album}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text('${t.artist} · ${t.album}\n${library.locationOf(t)}',
+                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                      isThreeLine: true,
                       onTap: () => player.playList(playable, pos < 0 ? 0 : pos),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(

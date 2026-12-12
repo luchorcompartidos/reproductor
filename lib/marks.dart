@@ -1,0 +1,144 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'library.dart';
+import 'player.dart';
+
+const _key = 'rep_marks';
+
+/// Cuántas canciones guarda Recientes.
+const recentMax = 50;
+
+/// Un archivo o una carpeta recordada: cuenta + id (y el nombre, por si ya no está).
+class Mark {
+  final String email;
+  final String id; // carpeta: '' = arriba de todo de la cuenta
+  final String name;
+  final int at; // milisegundos (Recientes: cuándo sonó; resto: cuándo se agregó)
+  Mark(this.email, this.id, this.name, this.at);
+
+  String get key => '$email|$id';
+
+  Map<String, dynamic> toJson() => {'e': email, 'i': id, 'n': name, 't': at};
+  factory Mark.fromJson(Map<String, dynamic> j) => Mark(j['e'] as String, j['i'] as String,
+      (j['n'] as String?) ?? '', (j['t'] as num?)?.toInt() ?? 0);
+}
+
+/// Recientes (últimas canciones que sonaron), Favoritos (archivos) y Marcadores (carpetas).
+/// Se guardan en este dispositivo y valen para todas las cuentas.
+class MarksStore extends ChangeNotifier {
+  final List<Mark> recents = [];
+  final List<Mark> favorites = [];
+  final List<Mark> bookmarks = [];
+  String? _lastPlayed;
+
+  Future<void> load() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_key);
+    if (raw == null) return;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      List<Mark> read(String k) => [
+            for (final m in (j[k] as List? ?? [])) Mark.fromJson(m as Map<String, dynamic>)
+          ];
+      recents
+        ..clear()
+        ..addAll(read('r'));
+      favorites
+        ..clear()
+        ..addAll(read('f'));
+      bookmarks
+        ..clear()
+        ..addAll(read('b'));
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setString(
+        _key,
+        jsonEncode({
+          'v': 1,
+          'r': [for (final m in recents) m.toJson()],
+          'f': [for (final m in favorites) m.toJson()],
+          'b': [for (final m in bookmarks) m.toJson()],
+        }));
+  }
+
+  int get _now => DateTime.now().millisecondsSinceEpoch;
+
+  /// Anota en Recientes cada canción nueva que empieza a sonar.
+  void attachPlayer(PlayerController player) {
+    player.addListener(() {
+      final t = player.current;
+      if (t == null) return;
+      final k = '${t.account.email}|${t.item.id}';
+      if (k == _lastPlayed) return;
+      _lastPlayed = k;
+      addRecent(t);
+    });
+  }
+
+  void addRecent(Track t) {
+    final m = Mark(t.account.email, t.item.id, t.item.name, _now);
+    recents.removeWhere((x) => x.key == m.key);
+    recents.insert(0, m);
+    if (recents.length > recentMax) recents.removeRange(recentMax, recents.length);
+    _save();
+  }
+
+  void clearRecents() {
+    recents.clear();
+    _save();
+  }
+
+  void removeRecent(Mark m) {
+    recents.removeWhere((x) => x.key == m.key);
+    _save();
+  }
+
+  bool isFavorite(Track t) => favorites.any((m) => m.key == '${t.account.email}|${t.item.id}');
+
+  void toggleFavorite(Track t) {
+    final k = '${t.account.email}|${t.item.id}';
+    if (favorites.any((m) => m.key == k)) {
+      favorites.removeWhere((m) => m.key == k);
+    } else {
+      favorites.insert(0, Mark(t.account.email, t.item.id, t.item.name, _now));
+    }
+    _save();
+  }
+
+  void removeFavorite(Mark m) {
+    favorites.removeWhere((x) => x.key == m.key);
+    _save();
+  }
+
+  bool isBookmarked(String email, String? folderId) =>
+      bookmarks.any((m) => m.key == '$email|${folderId ?? ''}');
+
+  void toggleBookmark(String email, String? folderId, String name) {
+    final k = '$email|${folderId ?? ''}';
+    if (bookmarks.any((m) => m.key == k)) {
+      bookmarks.removeWhere((m) => m.key == k);
+    } else {
+      bookmarks.insert(0, Mark(email, folderId ?? '', name, _now));
+    }
+    _save();
+  }
+
+  void removeBookmark(Mark m) {
+    bookmarks.removeWhere((x) => x.key == m.key);
+    _save();
+  }
+
+  /// Saca lo de una cuenta que se quitó.
+  void forgetAccount(String email) {
+    recents.removeWhere((m) => m.email == email);
+    favorites.removeWhere((m) => m.email == email);
+    bookmarks.removeWhere((m) => m.email == email);
+    _save();
+  }
+}

@@ -17,10 +17,12 @@ import 'library.dart';
 import 'auth_help.dart';
 import 'library_page.dart';
 import 'local_files.dart';
+import 'marks.dart';
+import 'marks_page.dart';
+import 'nav.dart';
 import 'offline.dart';
 import 'offline_page.dart';
 import 'player.dart';
-import 'player_page.dart';
 import 'playlists.dart';
 import 'playlists_page.dart';
 import 'platform/platform.dart' as platform;
@@ -43,6 +45,10 @@ Future<void> main() async {
   await offline.load();
   library.attachOffline(offline);
   library.attachLocal(LocalStore());
+  final marks = MarksStore();
+  await marks.load();
+  library.attachMarks(marks);
+  marks.attachPlayer(player);
   await setupBackgroundAudio(player);
   runApp(ReproductorApp(
       store: store, library: library, player: player, lists: lists, pending: pending));
@@ -98,7 +104,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   bool _busy = false;
-  int _tab = 0; // 0 = Biblioteca, 1 = Listas, 2 = Cuentas
+  int get _tab => appTab.value; // pestañas en nav.dart (tabBiblioteca … tabCuentas)
   Library get _library => widget.library;
   PlayerController get _player => widget.player;
   PlaylistStore get _lists => widget.lists;
@@ -137,6 +143,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    appTab.addListener(_onTab);
     // Android: la cuenta vuelve desde el navegador.
     _sub = auth.authResults.listen(
       (r) {
@@ -164,8 +171,13 @@ class _HomePageState extends State<HomePage> {
     unawaited(_act.iniciar());
   }
 
+  void _onTab() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    appTab.removeListener(_onTab);
     _act.detener();
     _sub?.cancel();
     super.dispose();
@@ -367,6 +379,7 @@ class _HomePageState extends State<HomePage> {
     _probe.remove(a.email);
     if (_player.current?.account.email == a.email) await _player.stop();
     await _library.offline?.removeAccount(a.email);
+    _library.marks?.forgetAccount(a.email);
     await store.remove(a);
     await _library.forget(a.email);
     if (mounted) setState(() {});
@@ -503,10 +516,10 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           IconButton(
-            tooltip: _tab == 1 ? 'Sincronizar las listas' : 'Actualizar todas las cuentas',
+            tooltip: _tab == tabListas ? 'Sincronizar las listas' : 'Actualizar todas las cuentas',
             onPressed: (_busy || _updating)
                 ? null
-                : (_tab == 1 ? () => _lists.sync() : _updateAll),
+                : (_tab == tabListas ? () => _lists.sync() : _updateAll),
             icon: _updating
                 ? const SizedBox(
                     width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -518,37 +531,14 @@ class _HomePageState extends State<HomePage> {
           child: _busy ? const LinearProgressIndicator() : const SizedBox(height: 4),
         ),
       ),
-      floatingActionButton: _tab == 2
+      floatingActionButton: _tab == tabCuentas
           ? FloatingActionButton.extended(
               onPressed: _busy ? null : _addAccount,
               icon: const Icon(Icons.person_add),
               label: const Text('Agregar cuenta'),
             )
           : null,
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MiniPlayer(player: _player),
-          NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(
-              icon: Icon(Icons.library_music_outlined),
-              selectedIcon: Icon(Icons.library_music),
-              label: 'Biblioteca'),
-          NavigationDestination(
-              icon: Icon(Icons.queue_music_outlined),
-              selectedIcon: Icon(Icons.queue_music),
-              label: 'Listas'),
-          NavigationDestination(
-              icon: Icon(Icons.manage_accounts_outlined),
-              selectedIcon: Icon(Icons.manage_accounts),
-              label: 'Cuentas'),
-        ],
-      ),
-        ],
-      ),
+      bottomNavigationBar: AppNavBar(player: _player),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -559,8 +549,11 @@ class _HomePageState extends State<HomePage> {
             ),
           Expanded(
             child: switch (_tab) {
-              0 => LibraryView(library: _library, player: _player),
-              1 => PlaylistsView(lists: _lists, library: _library, player: _player),
+              tabBiblioteca => LibraryView(library: _library, player: _player),
+              tabRecientes => RecentsView(library: _library, player: _player),
+              tabFavoritos => FavoritesView(library: _library, player: _player),
+              tabMarcadores => BookmarksView(library: _library, player: _player),
+              tabListas => PlaylistsView(lists: _lists, library: _library, player: _player),
               _ => _accountsView(scheme),
             },
           ),
