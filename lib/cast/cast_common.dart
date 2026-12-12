@@ -56,7 +56,11 @@ class RemoteMedia {
     required this.artist,
     required this.album,
     this.coverUrl,
+    this.duration,
   });
+
+  /// Duración, si se conoce (algunos parlantes, como Sonos, no la informan solos).
+  final Duration? duration;
 }
 
 /// Conexión abierta con un dispositivo.

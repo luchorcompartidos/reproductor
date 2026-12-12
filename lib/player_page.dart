@@ -176,36 +176,7 @@ class NowPlayingPage extends StatelessWidget {
                       textAlign: TextAlign.center, style: TextStyle(color: scheme.error)),
                 ),
               const SizedBox(height: 12),
-              StreamBuilder<Duration>(
-                stream: player.positionStream,
-                builder: (context, snap) {
-                  final total = player.duration ?? Duration.zero;
-                  var pos = snap.data ?? Duration.zero;
-                  if (pos > total) pos = total;
-                  final max = total.inMilliseconds.toDouble();
-                  return Column(
-                    children: [
-                      Slider(
-                        value: max > 0 ? pos.inMilliseconds.toDouble().clamp(0.0, max) : 0.0,
-                        max: max > 0 ? max : 1.0,
-                        onChanged: max > 0
-                            ? (v) => player.seek(Duration(milliseconds: v.round()))
-                            : null,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(fmtDuration(pos)),
-                            Text(player.loading ? 'Cargando…' : fmtDuration(total)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
+              SeekBar(player: player),
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -309,6 +280,78 @@ class _QueueTile extends StatelessWidget {
       subtitle: Text('${track.artist} · ${track.album}',
           maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: onTap,
+    );
+  }
+}
+
+/// Barra de avance: se arrastra libre y salta al soltar (en un parlante, un solo
+/// pedido por movimiento). Con botones para retroceder y adelantar 10 segundos.
+class SeekBar extends StatefulWidget {
+  final PlayerController player;
+  const SeekBar({super.key, required this.player});
+
+  @override
+  State<SeekBar> createState() => _SeekBarState();
+}
+
+class _SeekBarState extends State<SeekBar> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final player = widget.player;
+    return StreamBuilder<Duration>(
+      stream: player.positionStream,
+      builder: (context, snap) {
+        final total = player.duration ?? Duration.zero;
+        var pos = snap.data ?? player.position;
+        if (total > Duration.zero && pos > total) pos = total;
+        final max = total.inMilliseconds.toDouble();
+        final shown = _drag != null ? Duration(milliseconds: _drag!.round()) : pos;
+        final canSkip = player.current != null && !player.loading;
+        return Column(
+          children: [
+            Slider(
+              value: max > 0 ? (_drag ?? pos.inMilliseconds.toDouble()).clamp(0.0, max) : 0.0,
+              max: max > 0 ? max : 1.0,
+              onChanged: max > 0 ? (v) => setState(() => _drag = v) : null,
+              onChangeEnd: max > 0
+                  ? (v) {
+                      setState(() => _drag = null);
+                      player.seek(Duration(milliseconds: v.round()));
+                    }
+                  : null,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  SizedBox(width: 56, child: Text(fmtDuration(shown))),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Retroceder 10 segundos',
+                    icon: const Icon(Icons.replay_10),
+                    onPressed: canSkip ? () => player.skipBy(const Duration(seconds: -10)) : null,
+                  ),
+                  IconButton(
+                    tooltip: 'Adelantar 10 segundos',
+                    icon: const Icon(Icons.forward_10),
+                    onPressed: canSkip ? () => player.skipBy(const Duration(seconds: 10)) : null,
+                  ),
+                  const Spacer(),
+                  SizedBox(
+                    width: 56,
+                    child: Text(
+                      player.loading ? 'Cargando…' : (max > 0 ? fmtDuration(total) : '--:--'),
+                      textAlign: TextAlign.end,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

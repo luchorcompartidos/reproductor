@@ -100,7 +100,7 @@ class DownloadsPage extends StatelessWidget {
         final tracks = [for (final e in list) library.trackByKey(e.email, e.id)];
         final playable = tracks.whereType<Track>().toList();
         return Scaffold(
-            bottomNavigationBar: MiniPlayer(player: player),
+            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
           appBar: AppBar(
             title: const Text('Descargas'),
             actions: [

@@ -2,6 +2,7 @@
 
 Uso: python3 tool/patch_platforms.py android|web
 """
+import re
 import sys
 
 SCHEME = "com.luchorcompartidos.reproductor"
@@ -71,6 +72,36 @@ AUDIO_SERVICE = """        <service android:name="com.ryanheise.audioservice.Aud
         </receiver>"""
 
 
+# Iniciar sesión con otro navegador ("Abrir con…"), por si Chrome no muestra la
+# cuenta y manda a "agregar cuenta al dispositivo".
+CHOOSER = """class MainActivity : AudioServiceActivity() {
+    override fun configureFlutterEngine(flutterEngine: io.flutter.embedding.engine.FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        io.flutter.plugin.common.MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger, "reproductor/navegador"
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "abrirCon") {
+                try {
+                    val ver = android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(call.argument<String>("url"))
+                    )
+                    startActivity(
+                        android.content.Intent.createChooser(ver, call.argument<String>("titulo") ?: "Abrir con")
+                    )
+                    result.success(true)
+                } catch (e: Exception) {
+                    result.error("abrir", e.message, null)
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
+    }
+}
+"""
+
+
 def main_activity():
     """MainActivity hereda de AudioServiceActivity (requisito de audio_service)."""
     import glob
@@ -84,6 +115,10 @@ def main_activity():
         s = s.replace(": FlutterActivity()", ": AudioServiceActivity()")
         if "AudioServiceActivity()" not in s:
             sys.exit(f"::error::No pude adaptar {f}")
+        if "abrirCon" not in s:
+            s = re.sub(r"class MainActivity\s*:\s*AudioServiceActivity\(\)\s*(\{\s*\})?", CHOOSER, s, count=1)
+            if "abrirCon" not in s:
+                sys.exit(f"::error::No pude sumar el selector de navegador a {f}")
         open(f, "w", encoding="utf-8").write(s)
         print(f"OK {f}")
 

@@ -52,3 +52,8 @@ AuthResult? consumeRedirectResult() {
     expiry: DateTime.now().add(Duration(seconds: secs)),
   );
 }
+
+/// Solo Android (otro navegador o copiar el pedido a Google).
+String? get lastAuthUrl => null;
+
+Future<bool> openAuthWithChooser() async => false;

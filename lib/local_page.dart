@@ -66,7 +66,7 @@ class LocalPage extends StatelessWidget {
           });
         final scheme = Theme.of(context).colorScheme;
         return Scaffold(
-          bottomNavigationBar: MiniPlayer(player: player),
+          bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
           appBar: AppBar(
             title: const Text('Archivos locales'),
             actions: [

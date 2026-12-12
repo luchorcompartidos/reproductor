@@ -108,7 +108,7 @@ class UpnpSession implements RemoteSession {
         '<upnp:album>${_esc(m.album)}</upnp:album>'
         '${m.coverUrl != null ? '<upnp:albumArtURI>${_esc(m.coverUrl!)}</upnp:albumArtURI>' : ''}'
         '<upnp:class>object.item.audioItem.musicTrack</upnp:class>'
-        '<res protocolInfo="$proto">${_esc(m.url)}</res>'
+        '<res protocolInfo="$proto"${m.duration != null ? ' duration="${_hms(m.duration!)}.000"' : ''}>${_esc(m.url)}</res>'
         '</item></DIDL-Lite>';
   }
 

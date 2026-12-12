@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'accounts.dart';
+import 'auth_help.dart';
 import 'library.dart';
 import 'local_io/local_io.dart' as io;
 import 'pickers.dart';
@@ -154,6 +155,23 @@ Future<void> _runUpload(BuildContext context, Library library, Account a, String
         // Windows: el permiso vuelve enseguida y se sigue con lo que faltaba.
         await _runUpload(context, library, a, parentId, parentName, items.sublist(done),
             allowGrant: false);
+      } else if (!kIsWeb && context.mounted) {
+        // Android: Google sigue en el navegador; por si Chrome no muestra la cuenta.
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Esperando a Google…'),
+            content: const Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Aceptá el permiso en el navegador y tocá "Volver al Reproductor". '
+                  'Después, tocá Subir otra vez.'),
+              SizedBox(height: 12),
+              AuthHelp(),
+            ]),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendido')),
+            ],
+          ),
+        );
       } else {
         messenger.showSnackBar(const SnackBar(
             content: Text('Cuando vuelvas de Google, tocá Subir otra vez.')));

@@ -14,6 +14,7 @@ import 'background.dart';
 import 'auth/auth.dart' as auth;
 import 'config.dart';
 import 'library.dart';
+import 'auth_help.dart';
 import 'library_page.dart';
 import 'local_files.dart';
 import 'offline.dart';
@@ -477,6 +478,11 @@ class _HomePageState extends State<HomePage> {
               child: const Text('Cancelar'),
             ),
           ),
+        ),
+      if (_waiting)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: AuthHelp(),
         ),
     ];
 

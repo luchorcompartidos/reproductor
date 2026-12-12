@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. El detalle de cada etapa (E0–E6) está en `README.md`.
 
+- v0.1.4 — Inicio de sesión en Android con «Abrir con otro navegador» y «Copiar enlace» (cuando Chrome no muestra la cuenta); barra de avance y botones ±10 s al transmitir (Sonos sin duración: se mide); reproductor compacto arriba de los botones de Android.
 - v0.1.3 — Etapa 9: botón Actualizar (por cuenta y todas, con resultado); Subir audios o carpetas a cualquier carpeta de una cuenta; archivos locales («archivo Local») reproducibles y en listas; reproductor compacto al pie de todas las pantallas; arreglo de transmisión a Sonos (UPnP sin URLBase).
 - v0.1.2 — Release de prueba del actualizador (mismo código que v0.1.1).
 - v0.1.1 — Etapa 8: el script de actualización de Windows se guarda con BOM (rutas con tildes o ñ) y, si el setup falla, vuelve a abrir la app y la página del Release.

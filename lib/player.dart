@@ -45,6 +45,11 @@ class PlayerController extends ChangeNotifier {
   bool _remoteWant = false; // se pidió que suene en el dispositivo
   bool connecting = false;
 
+  /// Duraciones ya conocidas (sonaron en este equipo o se midieron): los parlantes
+  /// UPnP como Sonos a veces no la informan y sin ella no se puede mover la barra.
+  final Map<String, Duration> _durs = {};
+  String _dk(Track t) => '${t.account.email}/${t.item.id}';
+
   bool shuffle = false;
   Repeat repeat = Repeat.off;
   bool loading = false;
@@ -57,7 +62,11 @@ class PlayerController extends ChangeNotifier {
       }
       notifyListeners();
     });
-    _durSub = _player.durationStream.listen((_) => notifyListeners());
+    _durSub = _player.durationStream.listen((d) {
+      final t = current;
+      if (d != null && d > Duration.zero && t != null && !casting) _durs[_dk(t)] = d;
+      notifyListeners();
+    });
     // Error de conexión a mitad de canción (por ejemplo, acceso vencido):
     // se vuelve a cargar una vez, con acceso nuevo, desde el mismo punto.
     _eventSub = _player.playbackEventStream.listen((_) {}, onError: (Object e, StackTrace _) {
@@ -84,7 +93,13 @@ class PlayerController extends ChangeNotifier {
       ? (_rs.state == cast.RemoteState.playing ||
           (_remoteWant && _rs.state == cast.RemoteState.loading))
       : _player.playing;
-  Duration? get duration => casting ? _rs.duration : _player.duration;
+  Duration? get duration {
+    if (!casting) return _player.duration;
+    final d = _rs.duration;
+    if (d != null && d > Duration.zero) return d;
+    final t = current;
+    return t == null ? null : _durs[_dk(t)];
+  }
   Duration get position => casting ? _rs.position : _player.position;
   Stream<Duration> get positionStream => casting ? _remotePosStream : _player.positionStream;
 
@@ -312,6 +327,31 @@ class PlayerController extends ChangeNotifier {
     await _load();
   }
 
+  /// Mide la duración abriendo (sin reproducir) el mismo audio que se manda al parlante.
+  Future<void> _measure(Track t, String url) async {
+    final probe = AudioPlayer();
+    try {
+      final d = await probe.setUrl(url).timeout(const Duration(seconds: 20));
+      if (d != null && d > Duration.zero) {
+        _durs[_dk(t)] = d;
+        notifyListeners();
+      }
+    } catch (_) {
+      // Sin duración: la barra queda quieta, pero los botones de ±10 s siguen andando.
+    } finally {
+      unawaited(probe.dispose());
+    }
+  }
+
+  /// Adelanta o atrasa [delta] (negativo = atrás), dentro de la canción.
+  Future<void> skipBy(Duration delta) async {
+    var to = position + delta;
+    if (to < Duration.zero) to = Duration.zero;
+    final d = duration;
+    if (d != null && to > d) to = d - const Duration(seconds: 1);
+    await seek(to);
+  }
+
   Future<void> seek(Duration d) async {
     final r = _remote;
     if (r != null) {
@@ -404,9 +444,11 @@ class PlayerController extends ChangeNotifier {
               artist: t.artist,
               album: t.album,
               coverUrl: cover,
+              duration: _durs[_dk(t)],
             ),
             at: at);
         if (seq != _seq) return;
+        if (_durs[_dk(t)] == null) unawaited(_measure(t, url));
         if (!play) {
           _remoteWant = false;
           await r.pause().catchError((Object _) {});

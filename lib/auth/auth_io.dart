@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:app_links/app_links.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -93,6 +94,25 @@ Uri _authUrl(String redirect, String verifier, String state, String scope, [Stri
       if (hint != null) 'login_hint': hint,
     });
 
+/// Android: el último pedido a Google, para abrirlo en otro navegador o copiarlo
+/// (si Chrome no muestra la cuenta y manda a "agregar cuenta al dispositivo").
+String? lastAuthUrl;
+
+const _navegador = MethodChannel('reproductor/navegador');
+
+/// Android: abre el pedido a Google eligiendo el navegador ("Abrir con…").
+Future<bool> openAuthWithChooser() async {
+  final url = lastAuthUrl;
+  if (url == null || !Platform.isAndroid) return false;
+  try {
+    return await _navegador.invokeMethod<bool>(
+            'abrirCon', {'url': url, 'titulo': 'Iniciar sesión en Google con…'}) ??
+        false;
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Abre el navegador para elegir una cuenta de Google.
 /// En Windows devuelve la cuenta; en Android llega luego por [authResults].
 Future<AuthResult?> signInNewAccount({String scope = Config.scope, String? hint}) async {
@@ -101,8 +121,9 @@ Future<AuthResult?> signInNewAccount({String scope = Config.scope, String? hint}
     final state = 'a_${randomString(24)}';
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_pkceKey, jsonEncode({'state': state, 'verifier': verifier}));
-    await launchUrl(_authUrl(Config.webRedirect, verifier, state, scope, hint),
-        mode: LaunchMode.externalApplication);
+    final url = _authUrl(Config.webRedirect, verifier, state, scope, hint);
+    lastAuthUrl = url.toString();
+    await launchUrl(url, mode: LaunchMode.externalApplication);
     return null;
   }
 

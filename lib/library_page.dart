@@ -287,7 +287,7 @@ class FolderPage extends StatelessWidget {
         final idx = library.indexOf(account);
         if (idx == null) {
           return Scaffold(
-            bottomNavigationBar: MiniPlayer(player: player),
+            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
             appBar: AppBar(actions: [CastButton(player: player)], title: Text(account.title)),
             body: const _Empty(text: 'La música de esta cuenta no está disponible.'),
           );
@@ -305,7 +305,7 @@ class FolderPage extends StatelessWidget {
             : '${account.title} / ${idx.pathTo(id).map((f) => f.name).join(' / ')}';
 
         return Scaffold(
-            bottomNavigationBar: MiniPlayer(player: player),
+            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
           appBar: AppBar(
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -640,7 +640,7 @@ class ArtistPage extends StatelessWidget {
         final ar = library.artists.where((a) => normalize(a.name) == key).firstOrNull;
         final tracks = ar?.tracks ?? const <Track>[];
         return Scaffold(
-            bottomNavigationBar: MiniPlayer(player: player),
+            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
           appBar: AppBar(
             title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
@@ -696,7 +696,7 @@ class AlbumPage extends StatelessWidget {
         final al = library.albums.where((a) => a.key == albumKey).firstOrNull;
         if (al == null) {
           return Scaffold(
-            bottomNavigationBar: MiniPlayer(player: player),
+            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
             appBar: AppBar(actions: [CastButton(player: player)]),
             body: const _Empty(text: 'Este álbum ya no está en la biblioteca.'),
           );
@@ -704,7 +704,7 @@ class AlbumPage extends StatelessWidget {
         final tracks = al.tracks;
         final accounts = {for (final t in tracks) t.account.title}.join(', ');
         return Scaffold(
-            bottomNavigationBar: MiniPlayer(player: player),
+            bottomNavigationBar: SafeArea(top: false, child: MiniPlayer(player: player)),
           appBar: AppBar(
             title: Text(al.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
