@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. El detalle de cada etapa (E0–E6) está en `README.md`.
 
+- v0.1.6 — Etapa 11: renombrar archivos y carpetas; moverlos a otra carpeta de la misma cuenta (pantalla para elegir el destino) o a otra cuenta (se baja y se sube recreando las subcarpetas, el original va a la papelera); listas, Favoritos, Marcadores, Recientes y descargas pasan a apuntar al archivo nuevo; origen y destino antes de confirmar.
 - v0.1.5 — Etapa 10: pestañas Recientes (últimas 50), Favoritos (archivos) y Marcadores (carpetas); la tira de pestañas y el reproductor compacto en todas las pantallas (también en «Reproduciendo»); cuenta y ruta en cada canción donde se mezclan carpetas o cuentas.
 - v0.1.4 — Inicio de sesión en Android con «Abrir con otro navegador» y «Copiar enlace» (cuando Chrome no muestra la cuenta); barra de avance y botones ±10 s al transmitir (Sonos sin duración: se mide); reproductor compacto arriba de los botones de Android.
 - v0.1.3 — Etapa 9: botón Actualizar (por cuenta y todas, con resultado); Subir audios o carpetas a cualquier carpeta de una cuenta; archivos locales («archivo Local») reproducibles y en listas; reproductor compacto al pie de todas las pantallas; arreglo de transmisión a Sonos (UPnP sin URLBase).

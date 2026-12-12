@@ -201,6 +201,22 @@ class OfflineStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Se movió a otra cuenta: la descarga (mismo contenido) pasa a ser del archivo nuevo.
+  Future<void> remap(Map<String, (String, String)> moved) async {
+    var changed = false;
+    for (final e in List.of(entries.values)) {
+      final to = moved[e.key];
+      if (to == null) continue;
+      entries.remove(e.key);
+      final n = OfflineEntry(to.$1, to.$2, e.name, e.path, e.size, e.modified);
+      entries[n.key] = n;
+      changed = true;
+    }
+    if (!changed) return;
+    await _save();
+    notifyListeners();
+  }
+
   Future<void> removeAccount(String email) async {
     for (final e in List.of(entries.values)) {
       if (e.email != email) continue;

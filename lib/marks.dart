@@ -134,6 +134,39 @@ class MarksStore extends ChangeNotifier {
     _save();
   }
 
+  /// Un archivo o carpeta se renombró: se actualiza el nombre guardado.
+  void renameRef(String email, String id, String name) {
+    var changed = false;
+    for (final list in [recents, favorites, bookmarks]) {
+      for (var i = 0; i < list.length; i++) {
+        final m = list[i];
+        if (m.email == email && m.id == id) {
+          list[i] = Mark(email, id, name, m.at);
+          changed = true;
+        }
+      }
+    }
+    if (changed) _save();
+  }
+
+  /// Se movió a otra cuenta: cada 'cuenta|id' viejo pasa a apuntar al nuevo.
+  void remap(Map<String, (String, String)> moved) {
+    var changed = false;
+    for (final list in [recents, favorites, bookmarks]) {
+      for (var i = 0; i < list.length; i++) {
+        final m = list[i];
+        final to = moved[m.key];
+        if (to == null) continue;
+        list[i] = Mark(to.$1, to.$2, m.name, m.at);
+        changed = true;
+      }
+      // Si el destino ya estaba marcado, queda una sola vez.
+      final seen = <String>{};
+      list.retainWhere((m) => seen.add(m.key));
+    }
+    if (changed) _save();
+  }
+
   /// Saca lo de una cuenta que se quitó.
   void forgetAccount(String email) {
     recents.removeWhere((m) => m.email == email);

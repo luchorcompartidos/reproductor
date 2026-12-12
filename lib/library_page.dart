@@ -9,6 +9,7 @@ import 'drive_index.dart';
 import 'library.dart';
 import 'offline_page.dart';
 import 'nav.dart';
+import 'ops_ui.dart';
 import 'player.dart';
 import 'upload_ui.dart';
 import 'local_files.dart';
@@ -357,8 +358,14 @@ class FolderPage extends StatelessWidget {
                 onPressed: () => player.playShuffled(_allSongs(idx)),
               ),
               PopupMenuButton<String>(
-                onSelected: (v) {
+                onSelected: (v) async {
                   if (v == 'mark') library.marks!.toggleBookmark(account.email, id, title);
+                  final self = id == null ? null : idx.items[id];
+                  if (v == 'rename' && self != null) renameEntry(context, library, account, self);
+                  if (v == 'move' && self != null) {
+                    final nav = Navigator.of(context);
+                    if (await moveEntry(context, library, account, self)) nav.pop();
+                  }
                   if (v == 'list') addToPlaylist(context, library.lists!, _allSongs(idx));
                   if (v == 'down') downloadAll(context, library, _allSongs(idx));
                 },
@@ -369,6 +376,11 @@ class FolderPage extends StatelessWidget {
                         child: Text(marked ? 'Quitar de Marcadores' : 'Agregar a Marcadores')),
                   if (library.lists != null)
                     const PopupMenuItem(value: 'list', child: Text('Agregar todo a una lista')),
+                  if (id != null && idx.items[id] != null && canEdit(library, account, idx.items[id]!)) ...[
+                    const PopupMenuItem(value: 'rename', child: Text('Renombrar carpeta')),
+                    const PopupMenuItem(
+                        value: 'move', child: Text('Mover carpeta (a otra carpeta o cuenta)')),
+                  ],
                   if (library.offline?.supported == true)
                     const PopupMenuItem(
                         value: 'down', child: Text('Descargar / quitar descargas')),
@@ -400,17 +412,7 @@ class FolderPage extends StatelessWidget {
                                 size: 18, color: Theme.of(context).colorScheme.primary),
                           const Icon(Icons.chevron_right),
                         ]),
-                        onLongPress: library.marks == null
-                            ? null
-                            : () {
-                                final m = library.marks!;
-                                final was = m.isBookmarked(account.email, f.id);
-                                m.toggleBookmark(account.email, f.id, f.name);
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                    content: Text(was
-                                        ? 'Quitada de Marcadores: ${f.name}'
-                                        : 'Agregada a Marcadores: ${f.name}')));
-                              },
+                        onLongPress: () => showFolderActions(context, library, account, f),
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute<void>(
@@ -588,6 +590,24 @@ void showTrackSheet(BuildContext context, Library library, Track t, {VoidCallbac
                           icon: const Icon(Icons.download_for_offline_outlined),
                           label: const Text('Descargar'),
                         ),
+                if (!t.isLocal && canEdit(library, t.account, it)) ...[
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      renameEntry(context, library, t.account, it);
+                    },
+                    icon: const Icon(Icons.drive_file_rename_outline),
+                    label: const Text('Renombrar'),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      moveEntry(context, library, t.account, it);
+                    },
+                    icon: const Icon(Icons.drive_file_move_outlined),
+                    label: const Text('Mover'),
+                  ),
+                ],
                 if (!t.isLocal)
                 FilledButton.tonalIcon(
                   onPressed: () => launchUrl(

@@ -14,30 +14,33 @@
 | URL publicada | https://luchorcompartidos.github.io/reproductor/ |
 | Tipo | Flutter: APK (Android 7.0+) + Windows (.exe) + web |
 | Estado | Prototipo (MVP completo en v0.0.10) |
-| Última versión (Release) | v0.1.5 — 2026-12-12 |
+| Última versión (Release) | v0.1.6 — 2026-12-12 |
 | Se conecta con | Google Drive (mismo proyecto de Google Cloud que multigdrive); Releases de GitHub; parlantes Google Cast y UPnP/DLNA (Sonos) |
 | Dispositivos viejos (Android 5/6) | No (Android 7.0 o superior) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md, secciones «GitHub Actions: Flutter en Windows» y «Flutter: elegir archivos o carpetas (file_picker) y detalles de Android» |
 
 ## 2. Etapa actual
-**Etapa 10 — Recientes, Favoritos, Marcadores y pestañas en todas las pantallas (v0.1.5)**
-- Objetivo: pestañas Recientes (últimas 50 que sonaron), Favoritos (archivos) y Marcadores (carpetas); la tira de pestañas (con el reproductor compacto) fija en todas las pantallas de exploración y en «Reproduciendo»; cuenta y ruta visibles donde se mezclan carpetas o cuentas.
-- En curso: v0.1.5 publicada; falta la prueba del usuario. La prueba de v0.1.4 no informó fallas (se tomó como pasada, salvo lo que se marque al probar v0.1.5).
+**Etapa 11 — Renombrar y mover (misma cuenta y entre cuentas) (v0.1.6)**
+- Objetivo: renombrar audios y carpetas; moverlos a otra carpeta de la misma cuenta o a otra cuenta, con pantalla para elegir el destino y origen/destino a la vista antes de confirmar; listas, Favoritos y Marcadores siguen andando.
+- En curso: v0.1.6 publicada; falta la prueba del usuario (incluye lo pendiente de v0.1.5).
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
-1. Prueba del usuario de **v0.1.5**. Listo cuando:
-   - Se ven las 6 pestañas (Biblioteca, Recientes, Favoritos, Marcadores, Listas, Cuentas) en la pantalla principal **y** en carpetas, artista, álbum, listas, descargas, archivos locales y «Reproduciendo»; tocar una pestaña desde una pantalla secundaria vuelve a la principal en esa pestaña. Con el teclado abierto, la tira se esconde.
-   - **Recientes**: cada canción que empieza a sonar aparece arriba (sin repetirse, hasta 50); deslizar quita una; el botón de la papelera borra el historial.
-   - **Favoritos**: estrella en «Reproduciendo» o «Agregar a Favoritos» en el detalle de una canción; la estrella a la derecha la quita.
-   - **Marcadores**: en una carpeta, menú ⋮ → «Agregar a Marcadores» (o mantener apretada una carpeta de la lista); abre la carpeta; el ícono la quita.
-   - Cuenta y ruta: en Recientes, Favoritos, Todas/búsqueda, listas, descargas, cola de «Reproduciendo» y álbumes que mezclan carpetas, cada canción muestra una segunda línea «cuenta · carpetas».
-   - Sigue en pie lo de v0.1.4 que no se haya confirmado: agregar cuenta en Android, Subir, archivos locales, Actualizar, Sonos (barra y ±10 s) y el **actualizador** (ofrece v0.1.5 y actualiza). Si el actualizador anda, la fila de Reproductor en `ESTANDAR-VERSIONES.md` del repo home pasa a «probada».
+1. Prueba del usuario de **v0.1.6**. Dónde está: detalle de una canción (ⓘ) → «Renombrar» / «Mover»; carpeta → mantener apretada (Marcadores, Renombrar, Mover) o, adentro, menú ⋮ → «Renombrar carpeta» / «Mover carpeta». La primera vez pide el permiso para modificar Drive (como Subir). Listo cuando:
+   - **Renombrar** un audio y una carpeta: cambia al instante en la app y en Drive; las listas, Favoritos, Marcadores y Recientes que los tenían siguen abriendo/sonando.
+   - **Mover en la misma cuenta**: la pantalla de destino deja entrar y subir por las carpetas (no deja elegir la misma carpeta que se mueve); el aviso muestra cuenta y ruta de origen y destino; se ve al instante en la app y en Drive.
+   - **Mover a otra cuenta** (cambiar la cuenta arriba en la pantalla de destino): aviso con origen, destino, cantidad y tamaño; barra de avance con Cancelar; al terminar, el archivo o la carpeta completa (con subcarpetas y también lo que no es audio) queda en la otra cuenta y el original en la papelera de la primera; listas, Favoritos, Marcadores, Recientes y descargas apuntan al nuevo. Si se cancela, el original queda intacto y al reintentar no copia de nuevo lo ya copiado.
+   - Sigue en pie lo de v0.1.5 sin confirmar (6 pestañas en todas las pantallas, Recientes, Favoritos, Marcadores, cuenta y ruta) y de v0.1.4 (agregar cuenta en Android, Subir, archivos locales, Actualizar, Sonos, actualizador → si anda, la fila de Reproductor en `ESTANDAR-VERSIONES.md` del repo home pasa a «probada»).
 - Dudas abiertas: si alguna vez se instaló «para todos los usuarios», la actualización silenciosa instala una copia aparte; en ese caso, desinstalar la vieja.
-- Archivos locales: no se leen sus etiquetas ni carátulas (título del nombre del archivo, álbum de la carpeta); queda para más adelante si hace falta. Sus carpetas no se pueden marcar (Marcadores es solo para carpetas de Drive).
+- Mover entre cuentas no pasa documentos de Google (Docs, accesos directos) ni lo compartido con vos: si la carpeta tiene alguno, avisa y no mueve nada. Si en el destino ya hay una carpeta con el mismo nombre, se usa esa (se juntan). La cola de «Reproduciendo» no se actualiza: lo movido a otra cuenta se vuelve a elegir desde la biblioteca.
+- La pantalla de destino no crea carpetas nuevas; sumarlo si hace falta.
+- Archivos locales: no se leen sus etiquetas ni carátulas (título del nombre del archivo, álbum de la carpeta); no se renombran ni se mueven desde la app; sus carpetas no se pueden marcar.
 - Web: no tiene todavía la recarga sola al abrir (primeros 8 s) ni service worker propio; queda para cuando se trabaje la web.
 - Recientes, Favoritos y Marcadores se guardan solo en el dispositivo (no se sincronizan como las listas); sincronizarlos queda para más adelante si hace falta.
 
 ## 4. Decisiones vigentes
+- 2026-12-12 Renombrar y mover: `lib/drive_ops.dart` (`DriveOps`: Drive API) y `lib/ops_ui.dart` (diálogos, `FolderPickerPage`, `showFolderActions`). Usan el mismo permiso `drive` que Subir (se pide la primera vez). El cambio se aplica al índice local enseguida (`Library.applyChanges`) y después se leen los cambios de Drive. Solo se editan cosas propias dentro de «Mi unidad».
+- 2026-12-12 Misma cuenta: renombrar = PATCH del nombre; mover = cambiar el padre (los ids no cambian, así que listas y marcas siguen solas). Entre cuentas: se revisan permisos de las dos cuentas, se lee de Drive todo el contenido (no solo audio), se baja y se sube a la vez (subida reanudable, conserva la fecha de modificación), se reusa lo ya copiado (mismo nombre, tamaño y md5) y recién al final el original va a la papelera; después `remap` en listas (se sincronizan), Marcadores/Favoritos/Recientes y descargas (la descarga se conserva).
+- 2026-12-12 Mantener apretada una carpeta abre sus opciones (Marcadores, Renombrar, Mover) en lugar de marcarla directo.
 - 2026-12-12 Recientes, Favoritos y Marcadores: `lib/marks.dart` (`MarksStore`, SharedPreferences `rep_marks`), comunes a todas las cuentas; Recientes guarda 50 (`recentMax`), sin repetir (la que vuelve a sonar sube). Favoritos = archivos, Marcadores = carpetas, por separado. Al quitar una cuenta se borra lo suyo.
 - 2026-12-12 Pie común de todas las pantallas: `AppNavBar` (`lib/nav.dart`, reproductor compacto + 6 pestañas, pestaña elegida en `appTab`); en una pantalla secundaria, tocar una pestaña vuelve a la principal. En «Reproduciendo» va sin reproductor compacto.
 - 2026-12-12 Donde la pantalla no deja clara la ubicación (se mezclan cuentas o carpetas), cada canción o carpeta muestra cuenta y ruta (`Library.locationOf`).

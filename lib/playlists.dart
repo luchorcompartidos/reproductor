@@ -178,6 +178,38 @@ class PlaylistStore extends ChangeNotifier {
     _touch(p);
   }
 
+  /// Un archivo se renombró: si la lista mostraba el nombre del archivo, se actualiza.
+  void renameRef(String email, String id, String oldTitle, String newTitle) {
+    for (final p in _all.values) {
+      if (p.deleted) continue;
+      var changed = false;
+      for (var k = 0; k < p.items.length; k++) {
+        final i = p.items[k];
+        if (i.email == email && i.id == id && i.name == oldTitle) {
+          p.items[k] = PlaylistItem(email, id, newTitle);
+          changed = true;
+        }
+      }
+      if (changed) _touch(p);
+    }
+  }
+
+  /// Se movió a otra cuenta: cada 'cuenta|id' viejo pasa a apuntar al nuevo.
+  void remap(Map<String, (String, String)> moved) {
+    for (final p in _all.values) {
+      if (p.deleted) continue;
+      var changed = false;
+      for (var k = 0; k < p.items.length; k++) {
+        final i = p.items[k];
+        final to = moved['${i.email}|${i.id}'];
+        if (to == null) continue;
+        p.items[k] = PlaylistItem(to.$1, to.$2, i.name);
+        changed = true;
+      }
+      if (changed) _touch(p);
+    }
+  }
+
   Future<void> setMain(Account a) async {
     _mainEmail = a.email;
     await (await SharedPreferences.getInstance()).setString(_mainKey, a.email);

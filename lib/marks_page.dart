@@ -206,7 +206,7 @@ class BookmarksView extends StatelessWidget {
               context,
               Icons.bookmark_border,
               'Todavía no hay marcadores. En una carpeta, menú ⋮ → "Agregar a Marcadores", '
-              'o mantené apretada una carpeta de la lista.');
+              'o mantené apretada una carpeta de la lista → "Agregar a Marcadores".');
         }
         return ListView(
           padding: const EdgeInsets.only(bottom: 24),

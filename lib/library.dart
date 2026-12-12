@@ -271,6 +271,30 @@ class Library extends ChangeNotifier {
     _changed();
   }
 
+  /// Cambios hechos desde la app (renombrar, mover): se ven al instante, sin esperar a
+  /// leer los cambios de Drive. [put] agrega o reemplaza; [remove] saca (con lo de adentro).
+  Future<void> applyChanges(Account a,
+      {List<DriveItem> put = const [], List<String> remove = const []}) async {
+    final idx = indexOf(a);
+    if (idx == null) return;
+    for (final id in remove) {
+      for (final d in idx.descendants(id)) {
+        idx.items.remove(d);
+      }
+      idx.items.remove(id);
+    }
+    for (final it in put) {
+      if (keepItem(it)) {
+        idx.items[it.id] = it;
+      } else {
+        idx.items.remove(it.id);
+      }
+    }
+    idx.rebuild();
+    _changed();
+    await indexes.save(a.email);
+  }
+
   AccountIndex? indexOf(Account a) => indexes.loaded[a.email];
 
   int? progressOf(Account a) => indexes.progress[a.email];
