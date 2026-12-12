@@ -164,6 +164,10 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+      # Desde 2026-12 windows-latest no trae unzip y flutter-action falla sin caché (GUIA-TECNICA.md del repo home)
+      - name: unzip
+        shell: pwsh
+        run: if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -225,6 +229,14 @@ jobs:
           path: out
           pattern: "{android,windows}"
           merge-multiple: true
+      - name: Copias con nombre fijo (link a la última versión y actualizador de la app)
+        env:
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          cp "out/reproductor-v$V.apk" out/reproductor.apk
+          cp "out/reproductor-windows-v$V.zip" out/reproductor-windows.zip
+          cp "out/reproductor-setup-v$V.exe" out/reproductor-setup.exe
+          ls -l out
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.version.outputs.version }}

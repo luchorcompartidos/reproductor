@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'accounts.dart';
+import 'actualizador.dart';
 import 'background.dart';
 import 'auth/auth.dart' as auth;
 import 'config.dart';
@@ -103,6 +104,21 @@ class _HomePageState extends State<HomePage> {
   StreamSubscription<auth.AuthResult>? _sub;
   List<ReleaseInfo> _releases = [];
 
+  /// Aviso de versión nueva: consulta al abrir, al volver a la app y cada 30 min (estándar caja de apps).
+  VersionNueva? _nueva;
+  bool _actualizando = false;
+  late final Actualizador _act = Actualizador(
+    instalada: Config.appVersion,
+    onNueva: (n) {
+      if (!mounted) return;
+      setState(() => _nueva = n);
+      // El Changelog del número de versión también se pone al día.
+      Updates.fetch().then((r) {
+        if (mounted && r.isNotEmpty) setState(() => _releases = r);
+      });
+    },
+  );
+
   /// Resultado de "Probar acceso a la música" por cuenta.
   final Map<String, String> _probe = {};
 
@@ -141,10 +157,12 @@ class _HomePageState extends State<HomePage> {
     Updates.fetch().then((r) {
       if (mounted) setState(() => _releases = r);
     });
+    unawaited(_act.iniciar());
   }
 
   @override
   void dispose() {
+    _act.detener();
     _sub?.cancel();
     super.dispose();
   }
@@ -332,14 +350,17 @@ class _HomePageState extends State<HomePage> {
     if (mounted) setState(() {});
   }
 
-  void _openUpdate(ReleaseInfo r) {
-    final ext = platform.installerExtension();
-    if (ext.isEmpty) {
-      platform.reloadPage();
-      return;
+  /// Web: recarga. Android: baja el APK (Android pide confirmar). Windows: baja, cierra, actualiza y vuelve a abrir.
+  Future<void> _actualizar(VersionNueva v) async {
+    if (platform.installerExtension() == '.exe') {
+      setState(() => _actualizando = true);
+      _snack('Bajando ${v.tag}… la app se cierra y se vuelve a abrir sola.');
     }
-    launchUrl(Uri.parse(r.assetEndingWith(ext) ?? r.htmlUrl),
-        mode: LaunchMode.externalApplication);
+    try {
+      await _act.actualizar(v);
+    } finally {
+      if (mounted) setState(() => _actualizando = false);
+    }
   }
 
   void _showVersion() {
@@ -385,19 +406,32 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final newer = _newer;
+    final nueva = _nueva;
+    final ext = platform.installerExtension();
 
     final banners = <Widget>[
-      if (newer != null)
+      if (nueva != null)
         Card(
           color: scheme.primaryContainer,
           child: ListTile(
             leading: const Icon(Icons.system_update),
-            title: Text('Hay una versión nueva (v${newer.version})'),
-            trailing: FilledButton(
-              onPressed: () => _openUpdate(newer),
-              child: Text(platform.installerExtension().isEmpty ? 'Recargar' : 'Descargar'),
-            ),
+            title: Text('Hay una versión nueva (${nueva.tag})'),
+            subtitle: Text(switch (ext) {
+              '.apk' => 'Se baja el APK; Android pide confirmar la instalación.',
+              '.exe' => 'Se cierra, se actualiza y se vuelve a abrir.',
+              _ => 'Tocá Recargar para cargarla.',
+            }),
+            trailing: _actualizando
+                ? const SizedBox(
+                    width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 3))
+                : FilledButton(
+                    onPressed: () => _actualizar(nueva),
+                    child: Text(switch (ext) {
+                      '.apk' => 'Descargar',
+                      '.exe' => 'Actualizar',
+                      _ => 'Recargar',
+                    }),
+                  ),
           ),
         ),
       if (!auth.configOk())

@@ -47,6 +47,13 @@ Basado en el núcleo de [multigdrive](https://github.com/luchorcompartidos/multi
 - Pantalla Descargas: espacio usado, cola con cancelar, reproducir y quitar (una o todas).
 - Android y Windows. En la web no se guardan canciones.
 
+## v0.1.0 — Actualización desde la app
+- Avisa cuando hay una versión nueva: al abrir, al volver a la app y cada 30 minutos.
+- Android: «Descargar» baja el APK nuevo (Android pide confirmar la instalación).
+- Windows: «Actualizar» cierra la app, instala la versión nueva (setup en silencio o reemplazo de la portable) y la vuelve a abrir.
+- Web: «Recargar».
+- Cada Release trae copias con nombre fijo: `reproductor.apk`, `reproductor-setup.exe`, `reproductor-windows.zip`.
+
 ## Plan
 E1 Biblioteca · E2 Reproducir · E3 Segundo plano · E4 Artista y álbum · E5 Listas · E6 Sin conexión (MVP).
 

@@ -1,0 +1,13 @@
+# CHANGELOG — Reproductor
+
+> Una línea por versión, lo más nuevo arriba. El detalle de cada etapa (E0–E6) está en `README.md`.
+
+- v0.1.0 — Etapa 7: aviso de versión nueva al abrir, al volver y cada 30 min (`lib/actualizador.dart`, primera prueba de `plantilla/actualizador_flutter.dart`); Android baja el APK, Windows se actualiza solo (setup o portable) y se vuelve a abrir, web recarga; copias con nombre fijo en cada Release; arreglo de `unzip` en el trabajo de Windows.
+- v0.0.10 — E6 Sin conexión (MVP completo): descargar canción, álbum, artista, carpeta o lista; suena el archivo local; pantalla Descargas (Android y Windows).
+- v0.0.9 — E5 Listas: crear, renombrar, borrar, ordenar; «Agregar a lista»; sincronización con la cuenta principal (carpeta oculta + respaldo visible en Mi unidad).
+- v0.0.8 — E4 Artista y álbum: etiquetas y carátulas del propio archivo (MP3, FLAC, M4A, OGG/Opus); vistas Artistas y Álbumes.
+- v0.0.7 — E3 Segundo plano (Android): sigue sonando con la pantalla apagada; controles en notificación, bloqueo, auriculares y Bluetooth.
+- v0.0.6 — E2 Reproducir: Todo / Aleatorio, barra abajo y pantalla completa con cola.
+- v0.0.5 — E1 Biblioteca: carpetas y audio de todas las cuentas, búsqueda sin acentos, actualización por cambios.
+- v0.0.1 — E0 Base: varias cuentas de Google, permisos de solo lectura, número de versión, Changelog y aviso de versión nueva.
+- 2026-12-12 — Repo migrado a `CLAUDE.md` (sin cambios en la app).
