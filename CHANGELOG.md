@@ -2,7 +2,8 @@
 
 > Una línea por versión, lo más nuevo arriba. El detalle de cada etapa (E0–E6) está en `README.md`.
 
-- v0.1.2 — Etapa 9: botón Actualizar (por cuenta y todas, con resultado); Subir audios o carpetas a cualquier carpeta de una cuenta; archivos locales («archivo Local») reproducibles y en listas; reproductor compacto al pie de todas las pantallas; arreglo de transmisión a Sonos (UPnP sin URLBase).
+- v0.1.3 — Etapa 9: botón Actualizar (por cuenta y todas, con resultado); Subir audios o carpetas a cualquier carpeta de una cuenta; archivos locales («archivo Local») reproducibles y en listas; reproductor compacto al pie de todas las pantallas; arreglo de transmisión a Sonos (UPnP sin URLBase).
+- v0.1.2 — Release de prueba del actualizador (mismo código que v0.1.1).
 - v0.1.1 — Etapa 8: el script de actualización de Windows se guarda con BOM (rutas con tildes o ñ) y, si el setup falla, vuelve a abrir la app y la página del Release.
 - v0.1.0 — Etapa 7: aviso de versión nueva al abrir, al volver y cada 30 min (`lib/actualizador.dart`, primera prueba de `plantilla/actualizador_flutter.dart`); Android baja el APK, Windows se actualiza solo (setup o portable) y se vuelve a abrir, web recarga; copias con nombre fijo en cada Release; arreglo de `unzip` en el trabajo de Windows.
 - v0.0.10 — E6 Sin conexión (MVP completo): descargar canción, álbum, artista, carpeta o lista; suena el archivo local; pantalla Descargas (Android y Windows).
