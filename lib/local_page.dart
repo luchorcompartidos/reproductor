@@ -20,7 +20,7 @@ class LocalPage extends StatelessWidget {
     final local = library.local!;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final dir = await FilePicker.getDirectoryPath(dialogTitle: 'Carpeta con música de este dispositivo');
+      final dir = await FilePicker.platform.getDirectoryPath(dialogTitle: 'Carpeta con música de este dispositivo');
       if (dir == null) return;
       final n = await local.addFolder(dir);
       messenger.showSnackBar(SnackBar(
@@ -36,7 +36,7 @@ class LocalPage extends StatelessWidget {
     final local = library.local!;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final r = await FilePicker.pickFiles(
+      final r = await FilePicker.platform.pickFiles(
         allowMultiple: true,
         type: FileType.custom,
         allowedExtensions: audioExtensions,

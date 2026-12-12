@@ -6,7 +6,7 @@ import 'uploads.dart';
 
 /// Elige archivos de audio. En la web vienen en memoria; en Android/Windows, con ruta.
 Future<List<UploadItem>> pickAudioFiles() async {
-  final r = await FilePicker.pickFiles(
+  final r = await FilePicker.platform.pickFiles(
     allowMultiple: true,
     type: FileType.custom,
     allowedExtensions: audioExtensions,
@@ -23,5 +23,5 @@ Future<List<UploadItem>> pickAudioFiles() async {
 /// Elige una carpeta del equipo (no disponible en la web).
 Future<String?> pickFolder(String title) async {
   if (kIsWeb) return null;
-  return FilePicker.getDirectoryPath(dialogTitle: title);
+  return FilePicker.platform.getDirectoryPath(dialogTitle: title);
 }
