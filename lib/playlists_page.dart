@@ -1,3 +1,4 @@
+import 'cast_ui.dart';
 import 'package:flutter/material.dart';
 
 import 'library.dart';
@@ -200,7 +201,7 @@ class PlaylistPage extends StatelessWidget {
         final p = lists.byId(playlistId);
         if (p == null) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(actions: [CastButton(player: player)]),
             body: const Center(child: Text('Esta lista ya no existe.')),
           );
         }
@@ -211,6 +212,7 @@ class PlaylistPage extends StatelessWidget {
           appBar: AppBar(
             title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
+              CastButton(player: player),
               IconButton(
                 tooltip: 'Reproducir',
                 icon: const Icon(Icons.play_arrow),
