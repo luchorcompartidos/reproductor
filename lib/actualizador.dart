@@ -183,10 +183,17 @@ class Actualizador {
           final args = instaladaConSetup
               ? "'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-'"
               : "'/SP-'";
+          // Si el setup no arranca o falla: vuelve a abrir la versión que estaba y la página del Release.
           script = """
 try { Wait-Process -Id $pid -Timeout 60 -ErrorAction SilentlyContinue } catch {}
-\$p = Start-Process -FilePath "${f.path}" -ArgumentList $args -Wait -PassThru
-if (\$p.ExitCode -eq 0) { Start-Process -FilePath "$exe" } else { Start-Process "${v.paginaRelease}" }
+try {
+  \$p = Start-Process -FilePath "${f.path}" -ArgumentList $args -Wait -PassThru
+  if (\$p.ExitCode -ne 0) { throw "setup \$(\$p.ExitCode)" }
+  Start-Process -FilePath "$exe"
+} catch {
+  Start-Process -FilePath "$exe"
+  Start-Process "${v.paginaRelease}"
+}
 """;
         } else if (zip != null) {
           final f = File('$tmp\\$APP-windows.zip');
@@ -210,7 +217,9 @@ Start-Process -FilePath "$exe"
         }
         if (script != null) {
           final ps1 = File('$tmp\\$APP-actualizar.ps1');
-          await ps1.writeAsString(script);
+          // Con BOM: Windows PowerShell 5.1 lee un .ps1 sin BOM como ANSI y rompe rutas con tildes o ñ
+          // (por ejemplo C:\Users\Martín\...).
+          await ps1.writeAsString('\uFEFF$script');
           await Process.start('powershell',
               ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps1.path],
               mode: ProcessStartMode.detached);

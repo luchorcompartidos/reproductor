@@ -14,27 +14,29 @@
 | URL publicada | https://luchorcompartidos.github.io/reproductor/ |
 | Tipo | Flutter: APK (Android 7.0+) + Windows (.exe) + web |
 | Estado | Prototipo (MVP completo en v0.0.10) |
-| Última versión (Release) | v0.1.0 — 2026-12-12 |
+| Última versión (Release) | v0.1.1 — 2026-12-12 |
 | Se conecta con | Google Drive (mismo proyecto de Google Cloud que multigdrive); Releases de GitHub |
 | Dispositivos viejos (Android 5/6) | No (Android 7.0 o superior) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md, sección «GitHub Actions: Flutter en Windows» |
 
 ## 2. Etapa actual
-**Etapa 7 de la actualización por plataforma (todas las apps) — Reproductor hecho en v0.1.0**
-- Objetivo: con la app abierta, avisar cuando sale una Release y actualizar desde el aviso.
-- En curso: falta la prueba del usuario (es la primera prueba de `plantilla/actualizador_flutter.dart`).
+**Etapa 8 de la actualización por plataforma — primera prueba real de `plantilla/actualizador_flutter.dart` e `instalador-windows.iss`**
+- Objetivo: con la app abierta, avisar cuando sale una Release y actualizar desde el aviso (Windows con setup y portable, APK y web).
+- En curso: v0.1.1 corrige el script de Windows antes de la prueba; falta la prueba del usuario.
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
-1. Prueba del usuario (v0.1.0), con la app abierta y al salir una Release nueva (por ejemplo, una v0.1.1 de prueba con *Run workflow* → patch). Listo cuando:
+1. Prueba del usuario: instalar **v0.1.1** (setup, portable y APK; la web ya la tiene) y después sacar una Release de prueba (*Run workflow* → patch, sale v0.1.2). Instalar v0.1.0 no sirve: la actualización la hace el código de la versión instalada, y v0.1.0 tiene el error de Windows. Listo cuando:
    - Android: aparece el aviso (al abrir, al volver a la app o a los 30 min) y «Descargar» baja `reproductor.apk` y abre el instalador.
    - Windows instalado con el setup: «Actualizar» cierra la app, instala en silencio y la vuelve a abrir. Windows portable (.zip): lo mismo, reemplazando los archivos.
    - Web: «Recargar» trae la versión nueva.
+   - La fila de Reproductor en `ESTANDAR-VERSIONES.md` del repo home queda en «probada».
    Lo que falle se corrige en la app **y** en `plantilla/actualizador_flutter.dart` del repo home.
 - Dudas abiertas: si alguna vez se instaló «para todos los usuarios» (en Archivos de programa, con permiso de administrador), la actualización silenciosa instala una copia aparte para el usuario; en ese caso, desinstalar la vieja.
 - Web: no tiene todavía la recarga sola al abrir (primeros 8 s) ni service worker propio; queda para cuando se trabaje la web.
 
 ## 4. Decisiones vigentes
 - 2026-12-12 El aviso de versión nueva usa `lib/actualizador.dart` (copia de `plantilla/actualizador_flutter.dart`), con la versión de `Config.appVersion` (`--dart-define=APP_VERSION`), sin `package_info_plus`. El Changelog del número de versión sigue en `lib/updates.dart`.
+- 2026-12-12 El `.ps1` que actualiza en Windows se guarda con BOM (si no, Windows PowerShell 5.1 rompe rutas con tildes o ñ) y, si el setup falla, vuelve a abrir la versión que estaba y la página del Release.
 - 2026-12-12 Cada Release suma copias con nombre fijo: `reproductor.apk`, `reproductor-setup.exe` y `reproductor-windows.zip` (además de las que llevan el número).
 
 ## 5. Datos técnicos de esta app
