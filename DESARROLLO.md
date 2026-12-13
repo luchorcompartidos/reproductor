@@ -14,18 +14,22 @@
 | URL publicada | https://luchorcompartidos.github.io/reproductor/ |
 | Tipo | Flutter: APK (Android 7.0+) + Windows (.exe) + web |
 | Estado | Prototipo (MVP completo en v0.0.10) |
-| Última versión (Release) | v0.1.6 — 2026-12-12 |
+| Última versión (Release) | v0.1.7 — 2026-12-13 |
 | Se conecta con | Google Drive (mismo proyecto de Google Cloud que multigdrive); Releases de GitHub; parlantes Google Cast y UPnP/DLNA (Sonos) |
 | Dispositivos viejos (Android 5/6) | No (Android 7.0 o superior) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md, secciones «GitHub Actions: Flutter en Windows» y «Flutter: elegir archivos o carpetas (file_picker) y detalles de Android» |
 
 ## 2. Etapa actual
-**Etapa 11 — Renombrar y mover (misma cuenta y entre cuentas) (v0.1.6)**
-- Objetivo: renombrar audios y carpetas; moverlos a otra carpeta de la misma cuenta o a otra cuenta, con pantalla para elegir el destino y origen/destino a la vista antes de confirmar; listas, Favoritos y Marcadores siguen andando.
-- En curso: v0.1.6 publicada; falta la prueba del usuario (incluye lo pendiente de v0.1.5).
+**Etapa 11 — Renombrar y mover; marcas a la vista (v0.1.7)**
+- Objetivo: renombrar y mover audios y carpetas (misma cuenta y entre cuentas); en cada lista de canciones y carpetas, la marca de Favorito / Marcador siempre visible.
+- En curso: v0.1.7 publicada; falta la prueba del usuario (incluye lo pendiente de v0.1.6 y v0.1.5).
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
-1. Prueba del usuario de **v0.1.6**. Dónde está: detalle de una canción (ⓘ) → «Renombrar» / «Mover»; carpeta → mantener apretada (Marcadores, Renombrar, Mover) o, adentro, menú ⋮ → «Renombrar carpeta» / «Mover carpeta». La primera vez pide el permiso para modificar Drive (como Subir). Listo cuando:
+1. Prueba del usuario de **v0.1.7**. Listo cuando:
+   - En toda lista de canciones (Biblioteca, carpetas, álbumes, Recientes, Favoritos, Listas, Descargas, archivos locales y la cola de «Reproduciendo»), a la derecha de la última línea debajo del título se ve la estrella: llena si es Favorito, vacía si no; cambia al instante al agregar o quitar.
+   - En las carpetas (dentro de una cuenta, la lista de cuentas en Carpetas y Marcadores), en el mismo lugar se ve el marcador lleno o vacío.
+   - Dentro de una Lista, mantener apretada una canción abre su detalle con los botones (Reproducir, Favoritos, Agregar a lista, Descargar, Renombrar, Mover, Abrir en Drive); arrastrar para ordenar sigue andando con el ícono ≡. También anda en Descargas y en la cola.
+2. Prueba del usuario de **v0.1.6**. Dónde está: detalle de una canción (ⓘ) → «Renombrar» / «Mover»; carpeta → mantener apretada (Marcadores, Renombrar, Mover) o, adentro, menú ⋮ → «Renombrar carpeta» / «Mover carpeta». La primera vez pide el permiso para modificar Drive (como Subir). Listo cuando:
    - **Renombrar** un audio y una carpeta: cambia al instante en la app y en Drive; las listas, Favoritos, Marcadores y Recientes que los tenían siguen abriendo/sonando.
    - **Mover en la misma cuenta**: la pantalla de destino deja entrar y subir por las carpetas (no deja elegir la misma carpeta que se mueve); el aviso muestra cuenta y ruta de origen y destino; se ve al instante en la app y en Drive.
    - **Mover a otra cuenta** (cambiar la cuenta arriba en la pantalla de destino): aviso con origen, destino, cantidad y tamaño; barra de avance con Cancelar; al terminar, el archivo o la carpeta completa (con subcarpetas y también lo que no es audio) queda en la otra cuenta y el original en la papelera de la primera; listas, Favoritos, Marcadores, Recientes y descargas apuntan al nuevo. Si se cancela, el original queda intacto y al reintentar no copia de nuevo lo ya copiado.
@@ -38,6 +42,8 @@
 - Recientes, Favoritos y Marcadores se guardan solo en el dispositivo (no se sincronizan como las listas); sincronizarlos queda para más adelante si hace falta.
 
 ## 4. Decisiones vigentes
+- 2026-12-13 Marca de Favorito (canciones) y Marcador (carpetas) siempre visible, llena o vacía, al final de la última línea del subtítulo: `MarkedSubtitle` / `trackSubtitle` / `folderSubtitle` en `lib/library_page.dart`. Es solo indicador (se cambia desde el detalle, «Reproduciendo» o las opciones de la carpeta). En Favoritos y Marcadores el botón de quitar pasa a ⊖ / marcador tachado para no repetir el ícono. No va en la pantalla de destino de Mover ni en carpetas locales (no se marcan).
+- 2026-12-13 Mantener apretada una canción abre su detalle en todas las listas (también Listas, Descargas y la cola); en Listas el orden se cambia solo con el ícono ≡.
 - 2026-12-12 Renombrar y mover: `lib/drive_ops.dart` (`DriveOps`: Drive API) y `lib/ops_ui.dart` (diálogos, `FolderPickerPage`, `showFolderActions`). Usan el mismo permiso `drive` que Subir (se pide la primera vez). El cambio se aplica al índice local enseguida (`Library.applyChanges`) y después se leen los cambios de Drive. Solo se editan cosas propias dentro de «Mi unidad».
 - 2026-12-12 Misma cuenta: renombrar = PATCH del nombre; mover = cambiar el padre (los ids no cambian, así que listas y marcas siguen solas). Entre cuentas: se revisan permisos de las dos cuentas, se lee de Drive todo el contenido (no solo audio), se baja y se sube a la vez (subida reanudable, conserva la fecha de modificación), se reusa lo ya copiado (mismo nombre, tamaño y md5) y recién al final el original va a la papelera; después `remap` en listas (se sincronizan), Marcadores/Favoritos/Recientes y descargas (la descarga se conserva).
 - 2026-12-12 Mantener apretada una carpeta abre sus opciones (Marcadores, Renombrar, Mover) en lugar de marcarla directo.

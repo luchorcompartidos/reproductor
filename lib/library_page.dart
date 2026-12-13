@@ -159,9 +159,13 @@ class _LibraryViewState extends State<LibraryView> {
                     child: Text(a.title.isEmpty ? '?' : a.title[0].toUpperCase()),
                   ),
                   title: Text(a.title),
-                  subtitle: Text(lib.indexOf(a) == null
-                      ? (lib.progressOf(a) != null ? 'Leyendo…' : 'Sin leer todavía')
-                      : '${lib.countFor(a)} canciones'),
+                  subtitle: folderSubtitle(
+                      lib,
+                      a.email,
+                      null,
+                      lib.indexOf(a) == null
+                          ? (lib.progressOf(a) != null ? 'Leyendo…' : 'Sin leer todavía')
+                          : '${lib.countFor(a)} canciones'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: lib.indexOf(a) == null
                       ? null
@@ -405,13 +409,9 @@ class FolderPage extends StatelessWidget {
                       ListTile(
                         leading: Icon(Icons.folder, color: Color(account.color)),
                         title: Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                        subtitle: Text('${f.files} ${f.files == 1 ? 'canción' : 'canciones'}'),
-                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          if (library.marks?.isBookmarked(account.email, f.id) == true)
-                            Icon(Icons.bookmark,
-                                size: 18, color: Theme.of(context).colorScheme.primary),
-                          const Icon(Icons.chevron_right),
-                        ]),
+                        subtitle: folderSubtitle(library, account.email, f.id,
+                            '${f.files} ${f.files == 1 ? 'canción' : 'canciones'}'),
+                        trailing: const Icon(Icons.chevron_right),
                         onLongPress: () => showFolderActions(context, library, account, f),
                         onTap: () => Navigator.push(
                           context,
@@ -438,6 +438,59 @@ class FolderPage extends StatelessWidget {
     );
   }
 }
+
+/// Subtítulo de una fila con la marca siempre visible en el extremo derecho de su última
+/// línea: estrella de Favorito (canciones) o Marcador (carpetas), llena o vacía.
+class MarkedSubtitle extends StatelessWidget {
+  final String text;
+  final int maxLines;
+  final bool marked;
+  final bool folder;
+  const MarkedSubtitle(
+      {super.key,
+      required this.text,
+      required this.marked,
+      this.maxLines = 1,
+      this.folder = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(child: Text(text, maxLines: maxLines, overflow: TextOverflow.ellipsis)),
+        const SizedBox(width: 6),
+        Tooltip(
+          message: folder
+              ? (marked ? 'En Marcadores' : 'No está en Marcadores')
+              : (marked ? 'En Favoritos' : 'No está en Favoritos'),
+          child: Icon(
+            folder
+                ? (marked ? Icons.bookmark : Icons.bookmark_border)
+                : (marked ? Icons.star : Icons.star_border),
+            size: 18,
+            color: marked ? scheme.primary : scheme.outline,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Subtítulo de una canción con su estrella de Favorito.
+Widget trackSubtitle(Library library, Track t, String text, {int maxLines = 1}) =>
+    MarkedSubtitle(
+        text: text, maxLines: maxLines, marked: library.marks?.isFavorite(t) == true);
+
+/// Subtítulo de una carpeta con su marca de Marcadores (folderId null = la cuenta entera).
+Widget folderSubtitle(Library library, String email, String? folderId, String text,
+        {int maxLines = 1}) =>
+    MarkedSubtitle(
+        text: text,
+        maxLines: maxLines,
+        folder: true,
+        marked: library.marks?.isBookmarked(email, folderId) == true);
 
 class TrackTile extends StatelessWidget {
   final Library library;
@@ -482,18 +535,17 @@ class TrackTile extends StatelessWidget {
                 )
               : CoverImage(library: library, track: track, size: 40)),
       title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
+      subtitle: trackSubtitle(
+        library,
+        track,
         '${showAccount ? '${track.artist} · ${track.album}' : (hasArtist && !hideCover ? '${track.artist} · $details' : details)}'
         '${location ? '\n${library.locationOf(track)}' : ''}',
         maxLines: location ? 2 : 1,
-        overflow: TextOverflow.ellipsis,
       ),
       isThreeLine: location,
       onTap: onPlay,
       onLongPress: () => showTrackSheet(context, library, track, onPlay: onPlay),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (extra == null && library.marks?.isFavorite(track) == true)
-          Icon(Icons.star, size: 18, color: Theme.of(context).colorScheme.primary),
         OfflineBadge(library: library, track: track),
         if (extra != null) extra!,
         IconButton(

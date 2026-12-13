@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. El detalle de cada etapa (E0–E6) está en `README.md`.
 
+- v0.1.7 — Estrella de Favorito y marca de Marcadores siempre visibles (llenas o vacías) en todas las listas de canciones y carpetas; mantener apretada una canción en una Lista (y en Descargas y la cola) abre su detalle con los botones.
 - v0.1.6 — Etapa 11: renombrar archivos y carpetas; moverlos a otra carpeta de la misma cuenta (pantalla para elegir el destino) o a otra cuenta (se baja y se sube recreando las subcarpetas, el original va a la papelera); listas, Favoritos, Marcadores, Recientes y descargas pasan a apuntar al archivo nuevo; origen y destino antes de confirmar.
 - v0.1.5 — Etapa 10: pestañas Recientes (últimas 50), Favoritos (archivos) y Marcadores (carpetas); la tira de pestañas y el reproductor compacto en todas las pantallas (también en «Reproduciendo»); cuenta y ruta en cada canción donde se mezclan carpetas o cuentas.
 - v0.1.4 — Inicio de sesión en Android con «Abrir con otro navegador» y «Copiar enlace» (cuando Chrome no muestra la cuenta); barra de avance y botones ±10 s al transmitir (Sonos sin duración: se mide); reproductor compacto arriba de los botones de Android.

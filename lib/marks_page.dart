@@ -177,7 +177,7 @@ class FavoritesView extends StatelessWidget {
               onPlay: () => player.playList(playable, playable.indexOf(t)),
               extra: IconButton(
                 tooltip: 'Quitar de Favoritos',
-                icon: Icon(Icons.star, color: Theme.of(context).colorScheme.primary),
+                icon: const Icon(Icons.remove_circle_outline),
                 onPressed: () => marks.removeFavorite(m),
               ),
             );
@@ -239,8 +239,9 @@ class BookmarksView extends StatelessWidget {
     return ListTile(
       leading: Icon(Icons.folder, color: Color(a.color)),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text('$path\n$files ${files == 1 ? 'canción' : 'canciones'}',
-          maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: folderSubtitle(
+          library, a.email, folderId, '$path\n$files ${files == 1 ? 'canción' : 'canciones'}',
+          maxLines: 2),
       isThreeLine: true,
       onTap: () => Navigator.push(
         context,
@@ -250,7 +251,7 @@ class BookmarksView extends StatelessWidget {
       ),
       trailing: IconButton(
         tooltip: 'Quitar de Marcadores',
-        icon: Icon(Icons.bookmark, color: Theme.of(context).colorScheme.primary),
+        icon: const Icon(Icons.bookmark_remove_outlined),
         onPressed: () => marks.removeBookmark(m),
       ),
     );

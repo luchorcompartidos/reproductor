@@ -246,6 +246,7 @@ class NowPlayingPage extends StatelessWidget {
               for (var i = 0; i < queue.length && i < player.queuePosition + 51; i++)
                 if (i >= player.queuePosition - 3)
                   _QueueTile(
+                    library: library,
                     location: library.locationOf(queue[i]),
                     track: queue[i],
                     current: i == player.queuePosition,
@@ -267,13 +268,15 @@ class NowPlayingPage extends StatelessWidget {
 }
 
 class _QueueTile extends StatelessWidget {
+  final Library library;
   final Track track;
   final String location;
   final bool current;
   final bool played;
   final VoidCallback onTap;
   const _QueueTile(
-      {required this.track,
+      {required this.library,
+      required this.track,
       required this.location, required this.current, required this.played, required this.onTap});
 
   @override
@@ -290,10 +293,11 @@ class _QueueTile extends StatelessWidget {
           style: TextStyle(
               fontWeight: current ? FontWeight.bold : null,
               color: played ? scheme.outline : null)),
-      subtitle: Text('${track.artist} · ${track.album}\n$location',
-          maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: trackSubtitle(library, track, '${track.artist} · ${track.album}\n$location',
+          maxLines: 2),
       isThreeLine: true,
       onTap: onTap,
+      onLongPress: () => showTrackSheet(context, library, track, onPlay: onTap),
     );
   }
 }

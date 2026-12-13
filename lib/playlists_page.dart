@@ -300,10 +300,13 @@ class PlaylistPage extends StatelessWidget {
                       key: key,
                       leading: CoverImage(library: library, track: t, size: 40),
                       title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text('${t.artist} · ${t.album}\n${library.locationOf(t)}',
-                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: trackSubtitle(
+                          library, t, '${t.artist} · ${t.album}\n${library.locationOf(t)}',
+                          maxLines: 2),
                       isThreeLine: true,
                       onTap: () => player.playList(playable, pos < 0 ? 0 : pos),
+                      onLongPress: () => showTrackSheet(context, library, t,
+                          onPlay: () => player.playList(playable, pos < 0 ? 0 : pos)),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(
                           tooltip: 'Quitar de la lista',

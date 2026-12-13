@@ -181,13 +181,19 @@ class DownloadsPage extends StatelessWidget {
                   leading: CoverImage(library: library, track: tracks[i], size: 40),
                   title: Text(tracks[i]?.title ?? list[i].name,
                       maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(
-                      tracks[i] == null
-                          ? 'Ya no está en la biblioteca · ${formatBytes(list[i].size)}'
-                          : '${tracks[i]!.artist} · ${formatBytes(list[i].size)}\n'
-                              '${library.locationOf(tracks[i]!)}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis),
+                  subtitle: tracks[i] == null
+                      ? Text('Ya no está en la biblioteca · ${formatBytes(list[i].size)}',
+                          maxLines: 2, overflow: TextOverflow.ellipsis)
+                      : trackSubtitle(
+                          library,
+                          tracks[i]!,
+                          '${tracks[i]!.artist} · ${formatBytes(list[i].size)}\n'
+                          '${library.locationOf(tracks[i]!)}',
+                          maxLines: 2),
+                  onLongPress: tracks[i] == null
+                      ? null
+                      : () => showTrackSheet(context, library, tracks[i]!,
+                          onPlay: () => player.playList(playable, playable.indexOf(tracks[i]!))),
                   isThreeLine: tracks[i] != null,
                   onTap: tracks[i] == null
                       ? null
