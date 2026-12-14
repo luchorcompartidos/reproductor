@@ -515,8 +515,10 @@ Future<void> showFolderActions(
   final v = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (ctx) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
           title: Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text('${a.title} · ${folderPath(library, a, parentIn(library, a, f))}'),
@@ -539,7 +541,7 @@ Future<void> showFolderActions(
             onTap: () => Navigator.pop(ctx, 'move'),
           ),
         ],
-      ]),
+      ])),
     ),
   );
   if (!context.mounted) return;

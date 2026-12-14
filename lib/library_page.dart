@@ -564,8 +564,11 @@ void showTrackSheet(BuildContext context, Library library, Track t, {VoidCallbac
   showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    // Sin esto la hoja se corta a 9/16 de la pantalla y los últimos botones quedan tapados.
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (ctx) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -14,18 +14,19 @@
 | URL publicada | https://luchorcompartidos.github.io/reproductor/ |
 | Tipo | Flutter: APK (Android 7.0+) + Windows (.exe) + web |
 | Estado | Prototipo (MVP completo en v0.0.10) |
-| Última versión (Release) | v0.1.7 — 2026-12-13 |
+| Última versión (Release) | v0.1.8 — 2026-12-14 |
 | Se conecta con | Google Drive (mismo proyecto de Google Cloud que multigdrive); Releases de GitHub; parlantes Google Cast y UPnP/DLNA (Sonos) |
 | Dispositivos viejos (Android 5/6) | No (Android 7.0 o superior) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md, secciones «GitHub Actions: Flutter en Windows» y «Flutter: elegir archivos o carpetas (file_picker) y detalles de Android» |
 
 ## 2. Etapa actual
-**Etapa 11 — Renombrar y mover; marcas a la vista (v0.1.7)**
+**Etapa 11 — Renombrar y mover; marcas a la vista (v0.1.8)**
 - Objetivo: renombrar y mover audios y carpetas (misma cuenta y entre cuentas); en cada lista de canciones y carpetas, la marca de Favorito / Marcador siempre visible.
-- En curso: v0.1.7 publicada; falta la prueba del usuario (incluye lo pendiente de v0.1.6 y v0.1.5).
+- En curso: v0.1.8 publicada (corrige el detalle cortado); falta la prueba del usuario (incluye lo pendiente de v0.1.7, v0.1.6 y v0.1.5).
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
-1. Prueba del usuario de **v0.1.7**. Listo cuando:
+1. Prueba del usuario de **v0.1.8** (y de v0.1.7). Listo cuando:
+   - El detalle de una canción (ⓘ o mantener apretada) muestra todos los botones (Reproducir, Favoritos, Agregar a lista, Descargar, Renombrar, Mover, Abrir en Drive) sin que la barra de Android tape ninguno; si no entran, la hoja se desliza hacia arriba. Lo mismo con las opciones de una carpeta.
    - En toda lista de canciones (Biblioteca, carpetas, álbumes, Recientes, Favoritos, Listas, Descargas, archivos locales y la cola de «Reproduciendo»), a la derecha de la última línea debajo del título se ve la estrella: llena si es Favorito, vacía si no; cambia al instante al agregar o quitar.
    - En las carpetas (dentro de una cuenta, la lista de cuentas en Carpetas y Marcadores), en el mismo lugar se ve el marcador lleno o vacío.
    - Dentro de una Lista, mantener apretada una canción abre su detalle con los botones (Reproducir, Favoritos, Agregar a lista, Descargar, Renombrar, Mover, Abrir en Drive); arrastrar para ordenar sigue andando con el ícono ≡. También anda en Descargas y en la cola.
@@ -42,6 +43,7 @@
 - Recientes, Favoritos y Marcadores se guardan solo en el dispositivo (no se sincronizan como las listas); sincronizarlos queda para más adelante si hace falta.
 
 ## 4. Decisiones vigentes
+- 2026-12-14 Las hojas de detalle (canción y opciones de carpeta) usan `isScrollControlled` + `useSafeArea` y contenido con scroll: sin eso Flutter las corta a 9/16 de la pantalla. «Sin conexión» de Google Drive no se maneja desde la app (la API no lo expone y no se reflejaría en Drive); para escuchar sin datos se usa Descargar de la app.
 - 2026-12-13 Marca de Favorito (canciones) y Marcador (carpetas) siempre visible, llena o vacía, al final de la última línea del subtítulo: `MarkedSubtitle` / `trackSubtitle` / `folderSubtitle` en `lib/library_page.dart`. Es solo indicador (se cambia desde el detalle, «Reproduciendo» o las opciones de la carpeta). En Favoritos y Marcadores el botón de quitar pasa a ⊖ / marcador tachado para no repetir el ícono. No va en la pantalla de destino de Mover ni en carpetas locales (no se marcan).
 - 2026-12-13 Mantener apretada una canción abre su detalle en todas las listas (también Listas, Descargas y la cola); en Listas el orden se cambia solo con el ícono ≡.
 - 2026-12-12 Renombrar y mover: `lib/drive_ops.dart` (`DriveOps`: Drive API) y `lib/ops_ui.dart` (diálogos, `FolderPickerPage`, `showFolderActions`). Usan el mismo permiso `drive` que Subir (se pide la primera vez). El cambio se aplica al índice local enseguida (`Library.applyChanges`) y después se leen los cambios de Drive. Solo se editan cosas propias dentro de «Mi unidad».
