@@ -61,7 +61,8 @@ Future<void> addToPlaylist(
           ),
           for (final p in lists.playlists)
             ListTile(
-              leading: const Icon(Icons.queue_music),
+              leading: Icon(p.isFavorite ? Icons.star : Icons.queue_music,
+                  color: p.isFavorite ? Colors.amber : null),
               title: Text(p.name),
               subtitle: Text('${p.items.length} canciones'),
               onTap: () => Navigator.pop(ctx, p),
@@ -110,52 +111,26 @@ class PlaylistsView extends StatelessWidget {
                 : (lists.syncError ??
                     'Se guardan en ${main.title} (carpeta oculta + "$backupName")'
                         '${l == null ? '' : ' · sincronizado ${_two(l.hour)}:${_two(l.minute)}'}');
-        final all = lists.playlists;
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-          children: [
-            Row(children: [
-              Icon(lists.syncError != null ? Icons.sync_problem : Icons.cloud_done_outlined,
-                  size: 18,
-                  color: lists.syncError != null ? scheme.error : scheme.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(status,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: lists.syncError != null ? scheme.error : null)),
-              ),
-            ]),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.tonalIcon(
-                onPressed: () async {
-                  final name = await _askName(context);
-                  if (name == null) return;
-                  lists.create(name);
-                },
-                icon: const Icon(Icons.playlist_add),
-                label: const Text('Nueva lista'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (all.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Todavía no hay listas. Creá una acá, o desde cualquier canción, álbum o '
-                  'carpeta con "Agregar a lista".',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            for (final p in all)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.queue_music),
-                  title: Text(p.name),
-                  subtitle: Text('${p.items.length} '
-                      '${p.items.length == 1 ? 'canción' : 'canciones'}'),
-                  trailing: IconButton(
+        final favs = lists.favorites;
+        final rest = lists.others;
+        final manual = lists.sort == PlaylistSort.manual;
+
+        Widget card(Playlist p, {int? dragIndex}) => Card(
+              key: ValueKey(p.id),
+              child: ListTile(
+                contentPadding: const EdgeInsets.only(left: 16, right: 4),
+                leading: const Icon(Icons.queue_music),
+                title: Text(p.name),
+                subtitle: Text('${p.items.length} '
+                    '${p.items.length == 1 ? 'canción' : 'canciones'}'),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    tooltip: p.isFavorite ? 'Quitar de Favoritas' : 'Marcar como Favorita',
+                    icon: Icon(p.isFavorite ? Icons.star : Icons.star_border,
+                        color: p.isFavorite ? Colors.amber : null),
+                    onPressed: () => lists.toggleFavorite(p),
+                  ),
+                  IconButton(
                     tooltip: 'Reproducir',
                     icon: const Icon(Icons.play_arrow),
                     onPressed: () {
@@ -163,15 +138,118 @@ class PlaylistsView extends StatelessWidget {
                       if (tracks.isNotEmpty) player.playList(tracks, 0);
                     },
                   ),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => PlaylistPage(
-                          lists: lists, library: library, player: player, playlistId: p.id),
-                    ),
+                  if (dragIndex != null)
+                    ReorderableDragStartListener(
+                      index: dragIndex,
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                        child: Icon(Icons.drag_handle),
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 40),
+                ]),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => PlaylistPage(
+                        lists: lists, library: library, player: player, playlistId: p.id),
                   ),
                 ),
               ),
+            );
+
+        Widget label(String text) => Padding(
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+              child: Text(text,
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelLarge
+                      ?.copyWith(color: scheme.onSurfaceVariant)),
+            );
+
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              sliver: SliverList.list(children: [
+                Row(children: [
+                  Icon(lists.syncError != null ? Icons.sync_problem : Icons.cloud_done_outlined,
+                      size: 18,
+                      color: lists.syncError != null ? scheme.error : scheme.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(status,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: lists.syncError != null ? scheme.error : null)),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        final name = await _askName(context);
+                        if (name == null) return;
+                        lists.create(name);
+                      },
+                      icon: const Icon(Icons.playlist_add),
+                      label: const Text('Nueva lista'),
+                    ),
+                    PopupMenuButton<PlaylistSort>(
+                      tooltip: 'Ordenar listas',
+                      initialValue: lists.sort,
+                      onSelected: lists.setSort,
+                      itemBuilder: (_) => [
+                        for (final s in PlaylistSort.values)
+                          CheckedPopupMenuItem(
+                              value: s, checked: s == lists.sort, child: Text(s.label)),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.sort, size: 20),
+                          const SizedBox(width: 6),
+                          Text(lists.sort.label),
+                          const Icon(Icons.arrow_drop_down),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                if (favs.isEmpty && rest.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Todavía no hay listas. Creá una acá, o desde cualquier canción, álbum o '
+                      'carpeta con "Agregar a lista".',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                if (favs.isNotEmpty) label('Favoritas'),
+                for (final p in favs) card(p),
+                if (favs.isNotEmpty && rest.isNotEmpty) label('Listas'),
+              ]),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+              sliver: SliverReorderableList(
+                itemCount: rest.length,
+                proxyDecorator: (child, _, __) =>
+                    Material(elevation: 6, color: Colors.transparent, child: child),
+                onReorder: (a, b) {
+                  if (lists.reorder(a, b) && !manual) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Orden cambiado a «Manual (arrastrar)»')));
+                  }
+                },
+                itemBuilder: (context, i) => card(rest[i], dragIndex: i),
+              ),
+            ),
           ],
         );
       },
@@ -231,7 +309,9 @@ class PlaylistPage extends StatelessWidget {
               ...[downloadAllButton(context, library, playable)].whereType<Widget>(),
               PopupMenuButton<String>(
                 onSelected: (v) async {
-                  if (v == 'rename') {
+                  if (v == 'fav') {
+                    lists.toggleFavorite(p);
+                  } else if (v == 'rename') {
                     final name = await _askName(context, title: 'Renombrar', initial: p.name);
                     if (name != null) lists.rename(p, name);
                   } else if (v == 'delete') {
@@ -256,9 +336,12 @@ class PlaylistPage extends StatelessWidget {
                     }
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'rename', child: Text('Renombrar')),
-                  PopupMenuItem(value: 'delete', child: Text('Borrar lista')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                      value: 'fav',
+                      child: Text(p.isFavorite ? 'Quitar de Favoritas' : 'Marcar como Favorita')),
+                  const PopupMenuItem(value: 'rename', child: Text('Renombrar')),
+                  const PopupMenuItem(value: 'delete', child: Text('Borrar lista')),
                 ],
               ),
             ],

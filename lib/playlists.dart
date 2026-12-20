@@ -11,6 +11,7 @@ import 'library.dart';
 
 const _localKey = 'rep_playlists';
 const _mainKey = 'rep_main_account';
+const _sortKey = 'rep_playlists_sort'; // criterio de orden (solo en este equipo)
 const _remoteName = 'listas.json'; // carpeta oculta de la app (appDataFolder)
 const backupName = 'Reproductor - listas (respaldo).json'; // copia visible en Mi unidad
 
@@ -32,14 +33,34 @@ class Playlist {
   List<PlaylistItem> items;
   int updated; // milisegundos: gana la versión más nueva al sincronizar
   bool deleted;
+  int pos; // orden manual (arrastrar y soltar)
+  int fav; // milisegundos en que se marcó como Favorita (0 = no es favorita)
+  int created; // milisegundos de creación
+  int modified; // última vez que cambió el nombre o las canciones
 
-  Playlist(this.id, this.name, this.items, this.updated, {this.deleted = false});
+  Playlist(this.id, this.name, this.items, this.updated,
+      {this.deleted = false, this.pos = 0, this.fav = 0, int? created, int? modified})
+      : created = created ?? _createdFromId(id),
+        modified = modified ?? updated;
+
+  bool get isFavorite => fav > 0;
+
+  /// Las listas viejas no guardaban la creación: el id empieza con los milisegundos
+  /// en base 36 (8 caracteres).
+  static int _createdFromId(String id) {
+    if (id.length < 8) return 0;
+    return int.tryParse(id.substring(0, 8), radix: 36) ?? 0;
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
         'u': updated,
         if (deleted) 'del': 1,
+        'p': pos,
+        if (fav > 0) 'f': fav,
+        'c': created,
+        'm': modified,
         'items': [for (final i in items) i.toJson()],
       };
 
@@ -52,7 +73,27 @@ class Playlist {
         ],
         (j['u'] as num?)?.toInt() ?? 0,
         deleted: j['del'] == 1,
+        pos: (j['p'] as num?)?.toInt() ?? 0,
+        fav: (j['f'] as num?)?.toInt() ?? 0,
+        created: (j['c'] as num?)?.toInt(),
+        modified: (j['m'] as num?)?.toInt(),
       );
+}
+
+/// Criterios de orden de la pestaña Listas. Las Favoritas van siempre arriba,
+/// de la marcada más recientemente a la más vieja.
+enum PlaylistSort {
+  manual('Manual (arrastrar)'),
+  nameAsc('Nombre (A-Z)'),
+  nameDesc('Nombre (Z-A)'),
+  newest('Más nuevas primero'),
+  oldest('Más viejas primero'),
+  modified('Modificadas recientemente'),
+  mostSongs('Más canciones'),
+  fewestSongs('Menos canciones');
+
+  final String label;
+  const PlaylistSort(this.label);
 }
 
 class _NoPermission implements Exception {}
@@ -68,13 +109,83 @@ class PlaylistStore extends ChangeNotifier {
   DateTime? lastSync;
   String? syncError;
   final _rnd = Random();
+  PlaylistSort sort = PlaylistSort.nameAsc;
 
   PlaylistStore(this.store);
 
-  List<Playlist> get playlists {
-    final out = _all.values.where((p) => !p.deleted).toList()
-      ..sort((a, b) => normalizeName(a.name).compareTo(normalizeName(b.name)));
-    return out;
+  /// Todas las listas en el orden en que se muestran: Favoritas arriba y el resto
+  /// según el criterio elegido.
+  List<Playlist> get playlists => [...favorites, ...others];
+
+  /// Favoritas: de la marcada más recientemente a la más vieja.
+  List<Playlist> get favorites =>
+      _all.values.where((p) => !p.deleted && p.isFavorite).toList()
+        ..sort((a, b) => b.fav.compareTo(a.fav));
+
+  /// Las que no son favoritas, según [sort].
+  List<Playlist> get others {
+    int byName(Playlist a, Playlist b) =>
+        normalizeName(a.name).compareTo(normalizeName(b.name));
+    int Function(Playlist, Playlist) cmp = switch (sort) {
+      PlaylistSort.manual => (a, b) => a.pos.compareTo(b.pos),
+      PlaylistSort.nameAsc => byName,
+      PlaylistSort.nameDesc => (a, b) => byName(b, a),
+      PlaylistSort.newest => (a, b) => b.created.compareTo(a.created),
+      PlaylistSort.oldest => (a, b) => a.created.compareTo(b.created),
+      PlaylistSort.modified => (a, b) => b.modified.compareTo(a.modified),
+      PlaylistSort.mostSongs => (a, b) => b.items.length.compareTo(a.items.length),
+      PlaylistSort.fewestSongs => (a, b) => a.items.length.compareTo(b.items.length),
+    };
+    return _all.values.where((p) => !p.deleted && !p.isFavorite).toList()
+      ..sort((a, b) {
+        final c = cmp(a, b);
+        return c != 0 ? c : byName(a, b);
+      });
+  }
+
+  Future<void> setSort(PlaylistSort s) async {
+    sort = s;
+    notifyListeners();
+    await (await SharedPreferences.getInstance()).setString(_sortKey, s.name);
+  }
+
+  /// Marca o desmarca una lista como Favorita.
+  void toggleFavorite(Playlist p) {
+    p.fav = p.isFavorite ? 0 : DateTime.now().millisecondsSinceEpoch;
+    _touch(p, content: false);
+  }
+
+  /// Arrastrar y soltar entre las que no son favoritas (índices de [others]).
+  /// Si el criterio no era Manual, el orden que se veía pasa a ser el manual.
+  /// Devuelve true si cambió el criterio a Manual.
+  bool reorder(int oldIndex, int newIndex) {
+    final list = others;
+    if (oldIndex < 0 || oldIndex >= list.length) return false;
+    if (newIndex > oldIndex) newIndex -= 1;
+    final it = list.removeAt(oldIndex);
+    list.insert(newIndex.clamp(0, list.length), it);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    var changed = false;
+    for (var k = 0; k < list.length; k++) {
+      if (list[k].pos != k) {
+        list[k]
+          ..pos = k
+          ..updated = now;
+        changed = true;
+      }
+    }
+    final switched = sort != PlaylistSort.manual;
+    if (switched) {
+      setSort(PlaylistSort.manual);
+    } else {
+      notifyListeners();
+    }
+    if (changed) {
+      _saveLocal();
+      _debounce?.cancel();
+      _debounce = Timer(const Duration(seconds: 2), sync);
+    }
+    return switched;
   }
 
   Playlist? byId(String id) {
@@ -92,6 +203,8 @@ class PlaylistStore extends ChangeNotifier {
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     _mainEmail = prefs.getString(_mainKey);
+    final sk = prefs.getString(_sortKey);
+    sort = PlaylistSort.values.firstWhere((v) => v.name == sk, orElse: () => sort);
     final raw = prefs.getString(_localKey);
     if (raw != null) {
       try {
@@ -120,8 +233,9 @@ class PlaylistStore extends ChangeNotifier {
     await (await SharedPreferences.getInstance()).setString(_localKey, _encode());
   }
 
-  void _touch(Playlist p) {
+  void _touch(Playlist p, {bool content = true}) {
     p.updated = DateTime.now().millisecondsSinceEpoch;
+    if (content) p.modified = p.updated;
     _saveLocal();
     notifyListeners();
     _debounce?.cancel();
@@ -132,7 +246,12 @@ class PlaylistStore extends ChangeNotifier {
       '${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}${_rnd.nextInt(1 << 30).toRadixString(36)}';
 
   Playlist create(String name) {
-    final p = Playlist(_newId(), name.trim().isEmpty ? 'Lista nueva' : name.trim(), [], 0);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final maxPos = _all.values
+        .where((p) => !p.deleted)
+        .fold<int>(-1, (m, p) => p.pos > m ? p.pos : m);
+    final p = Playlist(_newId(), name.trim().isEmpty ? 'Lista nueva' : name.trim(), [], 0,
+        pos: maxPos + 1, created: now); // en el orden manual va al final
     _all[p.id] = p;
     _touch(p);
     return p;
