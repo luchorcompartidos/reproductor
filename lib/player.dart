@@ -45,6 +45,15 @@ class PlayerController extends ChangeNotifier {
   bool _remoteWant = false; // se pidió que suene en el dispositivo
   bool connecting = false;
 
+  /// Volumen del dispositivo al que se transmite (0 a 1; null sin transmitir o
+  /// si no se pudo leer). Lo usan la hoja de transmisión y las teclas de volumen
+  /// de Android (vía el servicio de audio).
+  final castVolume = ValueNotifier<double?>(null);
+  double? _volTarget; // último volumen pedido, todavía sin mandar
+  bool _volSending = false;
+  DateTime _volChangedAt = DateTime.fromMillisecondsSinceEpoch(0);
+  int _volPoll = 0;
+
   /// Duraciones ya conocidas (sonaron en este equipo o se midieron): los parlantes
   /// UPnP como Sonos a veces no la informan y sin ella no se puede mover la barra.
   final Map<String, Duration> _durs = {};
@@ -129,6 +138,7 @@ class PlayerController extends ChangeNotifier {
       _rs = cast.RemoteStatus(cast.RemoteState.paused, at, _player.duration);
       _remoteTimer = Timer.periodic(const Duration(seconds: 1), (_) => _pollRemote());
       connecting = false;
+      refreshCastVolume();
       notifyListeners();
       if (current != null) await _load(at: at, play: wasPlaying);
     } catch (e) {
@@ -147,6 +157,8 @@ class PlayerController extends ChangeNotifier {
     _remoteTimer?.cancel();
     _remoteWant = false;
     _rs = cast.RemoteStatus.idle;
+    castVolume.value = null;
+    _volTarget = null;
     notifyListeners();
     await s.close().catchError((Object _) {});
     if (current != null) await _load(at: at, play: false);
@@ -159,6 +171,8 @@ class PlayerController extends ChangeNotifier {
     if (_remote != s) return;
     _rs = st;
     _remotePos.add(st.position);
+    // Cada 5 s se relee el volumen, por si se cambió desde el parlante o su app.
+    if (++_volPoll % 5 == 0) refreshCastVolume();
     if (st.state == cast.RemoteState.finished && _finishedSeq != _seq && !loading) {
       _finishedSeq = _seq;
       _remoteWant = false;
@@ -173,6 +187,57 @@ class PlayerController extends ChangeNotifier {
       error = msg;
     }
     notifyListeners();
+  }
+
+  /// Lee el volumen del dispositivo (salvo que se esté cambiando ahora).
+  Future<void> refreshCastVolume() async {
+    final s = _remote;
+    if (s == null || _volSending || _volTarget != null) return;
+    if (DateTime.now().difference(_volChangedAt) < const Duration(seconds: 3)) return;
+    try {
+      final v = await s.volume();
+      if (_remote == s && v != null && !_volSending && _volTarget == null) {
+        castVolume.value = v.clamp(0.0, 1.0);
+      }
+    } catch (_) {}
+  }
+
+  /// Cambia el volumen del dispositivo. Se muestra al instante y se manda
+  /// de a un pedido por vez (siempre el último valor), para no saturar el parlante.
+  void setCastVolume(double v) {
+    if (_remote == null) return;
+    v = v.clamp(0.0, 1.0);
+    castVolume.value = v;
+    _volTarget = v;
+    _volChangedAt = DateTime.now();
+    if (!_volSending) _sendVolume();
+  }
+
+  /// Sube o baja el volumen un paso (teclas de volumen de Android).
+  Future<void> stepCastVolume(int direction, {double step = 0.05}) async {
+    if (_remote == null || direction == 0) return;
+    var base = castVolume.value;
+    if (base == null) {
+      await refreshCastVolume();
+      base = castVolume.value ?? 0.5;
+    }
+    setCastVolume(base + direction * step);
+  }
+
+  Future<void> _sendVolume() async {
+    _volSending = true;
+    try {
+      while (_volTarget != null) {
+        final s = _remote;
+        final v = _volTarget!;
+        _volTarget = null;
+        if (s == null) break;
+        await s.setVolume(v).catchError((Object _) {});
+      }
+    } finally {
+      _volSending = false;
+      _volChangedAt = DateTime.now();
+    }
   }
 
   /// Audio y tapa de la canción [t], para que los pida el dispositivo.
@@ -523,6 +588,7 @@ class PlayerController extends ChangeNotifier {
     _remoteTimer?.cancel();
     _remote?.close();
     _remotePos.close();
+    castVolume.dispose();
     _player.dispose();
     _freeBlob();
     super.dispose();

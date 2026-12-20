@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. El detalle de cada etapa (E0–E6) está en `README.md`.
 
+- v0.1.9 — Transmitiendo, las teclas de volumen de Android manejan el volumen del parlante (Sonos, Google Cast) y el control de Android es el del parlante; títulos de canción largos en dos líneas (la 2.ª se desplaza si tampoco entra).
 - v0.1.8 — El detalle de una canción ya no queda cortado abajo (los botones Agregar a lista, Descargar, Renombrar, Mover y Abrir en Drive quedaban tapados): la hoja crece y se desliza; lo mismo en las opciones de una carpeta.
 - v0.1.7 — Estrella de Favorito y marca de Marcadores siempre visibles (llenas o vacías) en todas las listas de canciones y carpetas; mantener apretada una canción en una Lista (y en Descargas y la cola) abre su detalle con los botones.
 - v0.1.6 — Etapa 11: renombrar archivos y carpetas; moverlos a otra carpeta de la misma cuenta (pantalla para elegir el destino) o a otra cuenta (se baja y se sube recreando las subcarpetas, el original va a la papelera); listas, Favoritos, Marcadores, Recientes y descargas pasan a apuntar al archivo nuevo; origen y destino antes de confirmar.

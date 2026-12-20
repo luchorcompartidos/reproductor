@@ -5,6 +5,7 @@ import 'library.dart';
 import 'library_page.dart';
 import 'nav.dart';
 import 'player.dart';
+import 'two_line_title.dart';
 import 'playlists_page.dart';
 
 String fmtDuration(Duration d) {
@@ -287,9 +288,7 @@ class _QueueTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: Icon(current ? Icons.equalizer : Icons.music_note_outlined,
           color: current ? scheme.primary : (played ? scheme.outline : null)),
-      title: Text(track.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+      title: TwoLineTitle(track.title,
           style: TextStyle(
               fontWeight: current ? FontWeight.bold : null,
               color: played ? scheme.outline : null)),

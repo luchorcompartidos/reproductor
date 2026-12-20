@@ -14,7 +14,7 @@
 | URL publicada | https://luchorcompartidos.github.io/reproductor/ |
 | Tipo | Flutter: APK (Android 7.0+) + Windows (.exe) + web |
 | Estado | Prototipo (MVP completo en v0.0.10) |
-| Última versión (Release) | v0.1.8 — 2026-12-14 |
+| Última versión (Release) | v0.1.9 — 2026-12-20 |
 | Se conecta con | Google Drive (mismo proyecto de Google Cloud que multigdrive); Releases de GitHub; parlantes Google Cast y UPnP/DLNA (Sonos) |
 | Dispositivos viejos (Android 5/6) | No (Android 7.0 o superior) |
 | Guías del repo home que aplican | ESTANDAR-VERSIONES.md; GUIA-TECNICA.md, secciones «GitHub Actions: Flutter en Windows» y «Flutter: elegir archivos o carpetas (file_picker) y detalles de Android» |
@@ -22,10 +22,12 @@
 ## 2. Etapa actual
 **Etapa 11 — Renombrar y mover; marcas a la vista (v0.1.8)**
 - Objetivo: renombrar y mover audios y carpetas (misma cuenta y entre cuentas); en cada lista de canciones y carpetas, la marca de Favorito / Marcador siempre visible.
-- En curso: v0.1.8 publicada (corrige el detalle cortado); falta la prueba del usuario (incluye lo pendiente de v0.1.7, v0.1.6 y v0.1.5).
+- En curso: v0.1.9 publicada (volumen del parlante con las teclas de Android; títulos largos en dos líneas); falta la prueba del usuario (incluye lo pendiente de v0.1.8, v0.1.7, v0.1.6 y v0.1.5).
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
-1. Prueba del usuario de **v0.1.8** (y de v0.1.7). Listo cuando:
+1. Prueba del usuario de **v0.1.9**, v0.1.8 y v0.1.7. Listo cuando:
+   - Transmitiendo a un parlante (Sonos por DLNA o Google Cast), las teclas físicas de volumen suben y bajan el volumen del parlante (de a 5 %), con la app abierta, en segundo plano y con la pantalla bloqueada; el control que muestra Android es el del parlante. El deslizador de la hoja «Transmitir» se mueve igual. Al dejar de transmitir, las teclas vuelven a manejar el volumen del teléfono.
+   - Un título de canción que no entra en una línea (Biblioteca, carpetas, álbumes, Recientes, Favoritos, Descargas, Listas y la cola de «Reproduciendo») sigue en una 2.ª línea; la 1.ª queda fija. Si lo que sigue tampoco entra, solo la 2.ª línea se desplaza hasta el final del título, hace una pausa y vuelve al principio. Las líneas de abajo (artista, formato, ruta, estrella) se ven como antes.
    - El detalle de una canción (ⓘ o mantener apretada) muestra todos los botones (Reproducir, Favoritos, Agregar a lista, Descargar, Renombrar, Mover, Abrir en Drive) sin que la barra de Android tape ninguno; si no entran, la hoja se desliza hacia arriba. Lo mismo con las opciones de una carpeta.
    - En toda lista de canciones (Biblioteca, carpetas, álbumes, Recientes, Favoritos, Listas, Descargas, archivos locales y la cola de «Reproduciendo»), a la derecha de la última línea debajo del título se ve la estrella: llena si es Favorito, vacía si no; cambia al instante al agregar o quitar.
    - En las carpetas (dentro de una cuenta, la lista de cuentas en Carpetas y Marcadores), en el mismo lugar se ve el marcador lleno o vacío.
@@ -43,6 +45,8 @@
 - Recientes, Favoritos y Marcadores se guardan solo en el dispositivo (no se sincronizan como las listas); sincronizarlos queda para más adelante si hace falta.
 
 ## 4. Decisiones vigentes
+- 2026-12-20 Volumen al transmitir: mientras hay transmisión, el servicio de audio informa a Android volumen **remoto** (`RemoteAndroidPlaybackInfo`, absoluto 0–100, en `lib/background.dart`), así las teclas físicas y el control de Android mueven el parlante (`androidSetRemoteVolume` / `androidAdjustRemoteVolume`, paso 5 %); al dejar de transmitir vuelve a `LocalAndroidPlaybackInfo`. El volumen vive en `PlayerController.castVolume` (lo comparten la hoja «Transmitir» y Android); los pedidos al parlante van de a uno (siempre el último valor) y se relee cada 5 s por si se cambió desde el parlante. No se suma un 3.er control: el que muestra Android pasa a ser el del parlante (como Spotify).
+- 2026-12-20 Títulos de canción en dos líneas: `TwoLineTitle` (`lib/two_line_title.dart`), en `TrackTile`, en Listas y en la cola. 1.ª línea fija con lo que entra (corte por palabras); la 2.ª se desplaza sola solo si no entra (pausa 1,5 s, 30 px/s, pausa y vuelve). Álbumes, artistas y carpetas siguen en una línea.
 - 2026-12-14 Las hojas de detalle (canción y opciones de carpeta) usan `isScrollControlled` + `useSafeArea` y contenido con scroll: sin eso Flutter las corta a 9/16 de la pantalla. «Sin conexión» de Google Drive no se maneja desde la app (la API no lo expone y no se reflejaría en Drive); para escuchar sin datos se usa Descargar de la app.
 - 2026-12-13 Marca de Favorito (canciones) y Marcador (carpetas) siempre visible, llena o vacía, al final de la última línea del subtítulo: `MarkedSubtitle` / `trackSubtitle` / `folderSubtitle` en `lib/library_page.dart`. Es solo indicador (se cambia desde el detalle, «Reproduciendo» o las opciones de la carpeta). En Favoritos y Marcadores el botón de quitar pasa a ⊖ / marcador tachado para no repetir el ícono. No va en la pantalla de destino de Mover ni en carpetas locales (no se marcan).
 - 2026-12-13 Mantener apretada una canción abre su detalle en todas las listas (también Listas, Descargas y la cola); en Listas el orden se cambia solo con el ícono ≡.

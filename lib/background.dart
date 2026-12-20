@@ -13,8 +13,12 @@ class ReproductorAudioHandler extends BaseAudioHandler with SeekHandler {
   final PlayerController c;
   StreamSubscription<PlaybackEvent>? _sub;
 
+  bool _remoteVolume = false; // Android maneja el volumen como remoto (transmitiendo)
+
   ReproductorAudioHandler(this.c) {
     c.addListener(_broadcast);
+    c.addListener(_syncVolume);
+    c.castVolume.addListener(_syncVolume);
     _sub = c.audio.playbackEventStream.listen((_) => _broadcast(), onError: (Object _) {});
     _broadcast();
   }
@@ -82,6 +86,42 @@ class ReproductorAudioHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
+  /// Transmitiendo, Android pasa a tratar el volumen como remoto: las teclas
+  /// físicas y su control de volumen mueven el volumen del parlante
+  /// (como Spotify con un Sonos). Sin transmitir vuelve al volumen del equipo.
+  void _syncVolume() {
+    final v = c.casting ? c.castVolume.value : null;
+    if (v != null) {
+      final level = (v * 100).round().clamp(0, 100);
+      final info = androidPlaybackInfo.valueOrNull;
+      if (!_remoteVolume ||
+          info is! RemoteAndroidPlaybackInfo ||
+          info.volume != level) {
+        androidPlaybackInfo.add(RemoteAndroidPlaybackInfo(
+          volumeControlType: AndroidVolumeControlType.absolute,
+          maxVolume: 100,
+          volume: level,
+        ));
+        _remoteVolume = true;
+      }
+    } else if (_remoteVolume) {
+      androidPlaybackInfo.add(LocalAndroidPlaybackInfo());
+      _remoteVolume = false;
+    }
+  }
+
+  @override
+  Future<void> androidSetRemoteVolume(int volumeIndex) async =>
+      c.setCastVolume(volumeIndex / 100);
+
+  @override
+  Future<void> androidAdjustRemoteVolume(AndroidVolumeDirection direction) =>
+      c.stepCastVolume(direction == AndroidVolumeDirection.raise
+          ? 1
+          : direction == AndroidVolumeDirection.lower
+              ? -1
+              : 0);
+
   @override
   Future<void> play() => c.resume();
 
@@ -108,6 +148,8 @@ class ReproductorAudioHandler extends BaseAudioHandler with SeekHandler {
 
   void dispose() {
     c.removeListener(_broadcast);
+    c.removeListener(_syncVolume);
+    c.castVolume.removeListener(_syncVolume);
     _sub?.cancel();
   }
 }

@@ -6,6 +6,7 @@ import 'library_page.dart';
 import 'offline_page.dart';
 import 'nav.dart';
 import 'player.dart';
+import 'two_line_title.dart';
 import 'player_page.dart';
 import 'playlists.dart';
 
@@ -299,7 +300,7 @@ class PlaylistPage extends StatelessWidget {
                     return ListTile(
                       key: key,
                       leading: CoverImage(library: library, track: t, size: 40),
-                      title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      title: TwoLineTitle(t.title),
                       subtitle: trackSubtitle(
                           library, t, '${t.artist} · ${t.album}\n${library.locationOf(t)}',
                           maxLines: 2),

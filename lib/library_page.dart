@@ -11,6 +11,7 @@ import 'offline_page.dart';
 import 'nav.dart';
 import 'ops_ui.dart';
 import 'player.dart';
+import 'two_line_title.dart';
 import 'upload_ui.dart';
 import 'local_files.dart';
 import 'local_page.dart';
@@ -534,7 +535,7 @@ class TrackTile extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium),
                 )
               : CoverImage(library: library, track: track, size: 40)),
-      title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: TwoLineTitle(track.title),
       subtitle: trackSubtitle(
         library,
         track,

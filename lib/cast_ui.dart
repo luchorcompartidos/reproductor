@@ -76,8 +76,6 @@ class _CastSheetState extends State<_CastSheet> {
   static final _known = <String, cast.CastDevice>{};
   StreamSubscription<cast.CastDevice>? _sub;
   bool _searching = false;
-  double? _volume;
-  Timer? _volTimer;
 
   PlayerController get player => widget.player;
 
@@ -85,15 +83,10 @@ class _CastSheetState extends State<_CastSheet> {
   void initState() {
     super.initState();
     if (player.casting) {
-      _readVolume();
+      player.refreshCastVolume();
     } else {
       _search();
     }
-  }
-
-  Future<void> _readVolume() async {
-    final v = await player.castSession?.volume();
-    if (mounted) setState(() => _volume = v);
   }
 
   void _search() {
@@ -113,7 +106,6 @@ class _CastSheetState extends State<_CastSheet> {
   @override
   void dispose() {
     _sub?.cancel();
-    _volTimer?.cancel();
     super.dispose();
   }
 
@@ -144,26 +136,25 @@ class _CastSheetState extends State<_CastSheet> {
                     subtitle: Text([current.kindLabel, if (current.model != null) current.model!]
                         .join(' · ')),
                   ),
-                  if (_volume != null)
-                    Row(
-                      children: [
-                        const Icon(Icons.volume_down),
-                        Expanded(
-                          child: Slider(
-                            value: _volume!.clamp(0.0, 1.0),
-                            onChanged: (v) {
-                              setState(() => _volume = v);
-                              // Se manda el valor cuando se deja de mover un instante.
-                              _volTimer?.cancel();
-                              _volTimer = Timer(const Duration(milliseconds: 250), () {
-                                player.castSession?.setVolume(v).catchError((Object _) {});
-                              });
-                            },
+                  // Mismo volumen que mueven las teclas físicas de Android.
+                  ValueListenableBuilder<double?>(
+                    valueListenable: player.castVolume,
+                    builder: (context, vol, _) {
+                      if (vol == null) return const SizedBox.shrink();
+                      return Row(
+                        children: [
+                          const Icon(Icons.volume_down),
+                          Expanded(
+                            child: Slider(
+                              value: vol.clamp(0.0, 1.0),
+                              onChanged: player.setCastVolume,
+                            ),
                           ),
-                        ),
-                        const Icon(Icons.volume_up),
-                      ],
-                    ),
+                          const Icon(Icons.volume_up),
+                        ],
+                      );
+                    },
+                  ),
                   const SizedBox(height: 8),
                   FilledButton.tonalIcon(
                     onPressed: () {
