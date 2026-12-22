@@ -508,7 +508,8 @@ class _FolderPickerPageState extends State<FolderPickerPage> {
 
 /// Opciones de una carpeta (mantener apretada o menú ⋮): Marcadores, renombrar, mover.
 Future<void> showFolderActions(
-    BuildContext context, Library library, Account a, DriveItem f) async {
+    BuildContext context, Library library, Account a, DriveItem f,
+    {VoidCallback? onSelect}) async {
   final m = library.marks;
   final marked = m?.isBookmarked(a.email, f.id) == true;
   final editable = canEdit(library, a, f);
@@ -529,6 +530,12 @@ Future<void> showFolderActions(
             title: Text(marked ? 'Quitar de Marcadores' : 'Agregar a Marcadores'),
             onTap: () => Navigator.pop(ctx, 'mark'),
           ),
+        if (onSelect != null)
+          ListTile(
+            leading: const Icon(Icons.checklist),
+            title: const Text('Seleccionar (para elegir varias)'),
+            onTap: () => Navigator.pop(ctx, 'select'),
+          ),
         if (editable) ...[
           ListTile(
             leading: const Icon(Icons.drive_file_rename_outline),
@@ -545,6 +552,7 @@ Future<void> showFolderActions(
     ),
   );
   if (!context.mounted) return;
+  if (v == 'select') onSelect?.call();
   if (v == 'mark') {
     m!.toggleBookmark(a.email, f.id, f.name);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(

@@ -290,6 +290,13 @@ class PlaylistStore extends ChangeNotifier {
     _touch(p);
   }
 
+  /// Quita varias canciones de una vez ([keys]: 'cuenta|id').
+  void removeItems(Playlist p, Set<String> keys) {
+    final before = p.items.length;
+    p.items.removeWhere((i) => keys.contains('${i.email}|${i.id}'));
+    if (p.items.length != before) _touch(p);
+  }
+
   void move(Playlist p, int oldIndex, int newIndex) {
     if (newIndex > oldIndex) newIndex -= 1;
     final it = p.items.removeAt(oldIndex);

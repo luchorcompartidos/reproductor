@@ -59,6 +59,24 @@ class PlayerController extends ChangeNotifier {
   final Map<String, Duration> _durs = {};
   String _dk(Track t) => '${t.account.email}/${t.item.id}';
 
+  /// Desde qué pantalla se dio reproducir (carpeta, lista, álbum…): ahí se señala lo que suena.
+  String? source;
+
+  /// Lo que suena y desde dónde. Avisa solo cuando cambia (no con cada avance), para que
+  /// las listas no se redibujen de más.
+  final nowPlaying = ValueNotifier<({String? source, String track})?>(null);
+
+  @override
+  void notifyListeners() {
+    final t = current;
+    nowPlaying.value = t == null ? null : (source: source, track: t.key);
+    super.notifyListeners();
+  }
+
+  /// [t] es la canción actual y se dio reproducir desde [from].
+  bool isPlayingFrom(String from, Track t) =>
+      source == from && current?.key == t.key;
+
   bool shuffle = false;
   Repeat repeat = Repeat.off;
   bool loading = false;
@@ -269,8 +287,10 @@ class PlayerController extends ChangeNotifier {
 
   /// Reproduce [tracks] empezando por [start].
   /// Con aleatorio activado, empieza por [start] y el resto se mezcla.
-  Future<void> playList(List<Track> tracks, int start) async {
+  /// [source]: pantalla desde la que se pidió.
+  Future<void> playList(List<Track> tracks, int start, {String? source}) async {
     if (tracks.isEmpty) return;
+    this.source = source;
     _queue = List.of(tracks);
     final first = start.clamp(0, tracks.length - 1);
     if (shuffle) {
@@ -285,13 +305,28 @@ class PlayerController extends ChangeNotifier {
   }
 
   /// Toda la lista en orden aleatorio.
-  Future<void> playShuffled(List<Track> tracks) async {
+  Future<void> playShuffled(List<Track> tracks, {String? source}) async {
     if (tracks.isEmpty) return;
+    this.source = source;
     shuffle = true;
     _queue = List.of(tracks);
     _order = [for (var i = 0; i < _queue.length; i++) i]..shuffle(_rnd);
     _pos = 0;
     await _load();
+  }
+
+  /// Suma [tracks] al final de la cola (si no hay nada en la cola, empieza a reproducirlas).
+  int addToQueue(List<Track> tracks, {String? source}) {
+    if (tracks.isEmpty) return 0;
+    if (current == null) {
+      unawaited(playList(tracks, 0, source: source));
+      return tracks.length;
+    }
+    final from = _queue.length;
+    _queue.addAll(tracks);
+    _order.addAll([for (var i = from; i < _queue.length; i++) i]);
+    notifyListeners();
+    return tracks.length;
   }
 
   Future<void> playAt(int orderPosition) async {
@@ -589,6 +624,7 @@ class PlayerController extends ChangeNotifier {
     _remote?.close();
     _remotePos.close();
     castVolume.dispose();
+    nowPlaying.dispose();
     _player.dispose();
     _freeBlob();
     super.dispose();

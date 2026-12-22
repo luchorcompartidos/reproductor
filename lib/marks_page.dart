@@ -4,7 +4,9 @@ import 'accounts.dart';
 import 'library.dart';
 import 'library_page.dart';
 import 'marks.dart';
+import 'ops_ui.dart';
 import 'player.dart';
+import 'selection.dart';
 
 Widget _empty(BuildContext context, IconData icon, String text) => Center(
       child: Padding(
@@ -35,9 +37,16 @@ class _Header extends StatelessWidget {
   final String text;
   final List<Track> playable;
   final PlayerController player;
+  final String source;
+  final Selection sel;
   final List<Widget> extra;
   const _Header(
-      {required this.text, required this.playable, required this.player, this.extra = const []});
+      {required this.text,
+      required this.playable,
+      required this.player,
+      required this.source,
+      required this.sel,
+      this.extra = const []});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -47,12 +56,17 @@ class _Header extends StatelessWidget {
           IconButton(
             tooltip: 'Reproducir todo',
             icon: const Icon(Icons.play_arrow),
-            onPressed: playable.isEmpty ? null : () => player.playList(playable, 0),
+            onPressed: playable.isEmpty ? null : () => player.playList(playable, 0, source: source),
           ),
           IconButton(
             tooltip: 'Aleatorio',
             icon: const Icon(Icons.shuffle),
-            onPressed: playable.isEmpty ? null : () => player.playShuffled(playable),
+            onPressed: playable.isEmpty ? null : () => player.playShuffled(playable, source: source),
+          ),
+          IconButton(
+            tooltip: 'Seleccionar varias',
+            icon: const Icon(Icons.checklist),
+            onPressed: playable.isEmpty ? null : sel.start,
           ),
           ...extra,
         ]),
@@ -66,9 +80,11 @@ class RecentsView extends StatelessWidget {
   const RecentsView({super.key, required this.library, required this.player});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionScope(builder: _page);
+
+  Widget _page(BuildContext context, Selection sel) {
     return AnimatedBuilder(
-      animation: library,
+      animation: Listenable.merge([library, player.nowPlaying]),
       builder: (context, _) {
         final marks = library.marks!;
         final items = List.of(marks.recents);
@@ -78,7 +94,17 @@ class RecentsView extends StatelessWidget {
         }
         final tracks = [for (final m in items) library.trackByKey(m.email, m.id)];
         final playable = tracks.whereType<Track>().toList();
-        return ListView.builder(
+        return SelectionBody(
+            sel: sel,
+            library: library,
+            player: player,
+            source: 'recents',
+            items: [for (final t in playable) SelItem.track(t)],
+            extra: [
+              SelAction(Icons.history_toggle_off, 'Quitar de Recientes',
+                  (chosen) => marks.removeRecents({for (final i in chosen) '${i.email}|${i.id}'})),
+            ],
+            child: ListView.builder(
           padding: const EdgeInsets.only(bottom: 24),
           itemCount: items.length + 1,
           itemBuilder: (context, i) {
@@ -87,6 +113,8 @@ class RecentsView extends StatelessWidget {
                 text: '${items.length} de $recentMax · deslizá una para quitarla',
                 playable: playable,
                 player: player,
+                source: 'recents',
+                sel: sel,
                 extra: [
                   IconButton(
                     tooltip: 'Borrar el historial',
@@ -119,16 +147,20 @@ class RecentsView extends StatelessWidget {
             if (t == null) return _missing(m, () => marks.removeRecent(m));
             return Dismissible(
               key: ValueKey('r|${m.key}'),
+              direction: sel.active ? DismissDirection.none : DismissDirection.horizontal,
               onDismissed: (_) => marks.removeRecent(m),
               child: TrackTile(
                 library: library,
                 track: t,
                 showAccount: true,
-                onPlay: () => player.playList(playable, playable.indexOf(t)),
+                onPlay: () => player.playList(playable, playable.indexOf(t),
+                    source: 'recents'),
+                selection: sel,
+                playing: player.isPlayingFrom('recents', t),
               ),
             );
           },
-        );
+        ));
       },
     );
   }
@@ -141,9 +173,11 @@ class FavoritesView extends StatelessWidget {
   const FavoritesView({super.key, required this.library, required this.player});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionScope(builder: _page);
+
+  Widget _page(BuildContext context, Selection sel) {
     return AnimatedBuilder(
-      animation: library,
+      animation: Listenable.merge([library, player.nowPlaying]),
       builder: (context, _) {
         final marks = library.marks!;
         final items = List.of(marks.favorites);
@@ -156,7 +190,13 @@ class FavoritesView extends StatelessWidget {
         }
         final tracks = [for (final m in items) library.trackByKey(m.email, m.id)];
         final playable = tracks.whereType<Track>().toList();
-        return ListView.builder(
+        return SelectionBody(
+            sel: sel,
+            library: library,
+            player: player,
+            source: 'favs',
+            items: [for (final t in playable) SelItem.track(t)],
+            child: ListView.builder(
           padding: const EdgeInsets.only(bottom: 24),
           itemCount: items.length + 1,
           itemBuilder: (context, i) {
@@ -165,6 +205,8 @@ class FavoritesView extends StatelessWidget {
                 text: '${items.length} ${items.length == 1 ? 'favorito' : 'favoritos'}',
                 playable: playable,
                 player: player,
+                source: 'favs',
+                sel: sel,
               );
             }
             final m = items[i - 1];
@@ -174,7 +216,10 @@ class FavoritesView extends StatelessWidget {
               library: library,
               track: t,
               showAccount: true,
-              onPlay: () => player.playList(playable, playable.indexOf(t)),
+              onPlay: () => player.playList(playable, playable.indexOf(t),
+                    source: 'favs'),
+                selection: sel,
+                playing: player.isPlayingFrom('favs', t),
               extra: IconButton(
                 tooltip: 'Quitar de Favoritos',
                 icon: const Icon(Icons.remove_circle_outline),
@@ -182,7 +227,7 @@ class FavoritesView extends StatelessWidget {
               ),
             );
           },
-        );
+        ));
       },
     );
   }
@@ -195,7 +240,9 @@ class BookmarksView extends StatelessWidget {
   const BookmarksView({super.key, required this.library, required this.player});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionScope(builder: _page);
+
+  Widget _page(BuildContext context, Selection sel) {
     return AnimatedBuilder(
       animation: library,
       builder: (context, _) {
@@ -208,22 +255,46 @@ class BookmarksView extends StatelessWidget {
               'Todavía no hay marcadores. En una carpeta, menú ⋮ → "Agregar a Marcadores", '
               'o mantené apretada una carpeta de la lista → "Agregar a Marcadores".');
         }
-        return ListView(
+        return SelectionBody(
+          sel: sel,
+          library: library,
+          player: player,
+          items: items.map(_selItem).whereType<SelItem>().toList(),
+          child: ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text('${items.length} ${items.length == 1 ? 'carpeta' : 'carpetas'}',
-                  style: Theme.of(context).textTheme.titleSmall),
+              child: Row(children: [
+                Expanded(
+                  child: Text('${items.length} ${items.length == 1 ? 'carpeta' : 'carpetas'}',
+                      style: Theme.of(context).textTheme.titleSmall),
+                ),
+                IconButton(
+                  tooltip: 'Seleccionar varias',
+                  icon: const Icon(Icons.checklist),
+                  onPressed: sel.start,
+                ),
+              ]),
             ),
-            for (final m in items) _tile(context, marks, m),
+            for (final m in items) _tile(context, sel, marks, m),
           ],
-        );
+        ));
       },
     );
   }
 
-  Widget _tile(BuildContext context, MarksStore marks, Mark m) {
+  /// La carpeta marcada (o la cuenta entera), si sigue en la biblioteca.
+  SelItem? _selItem(Mark m) {
+    final a = library.store.accounts.where((x) => x.email == m.email).firstOrNull;
+    final idx = a == null ? null : library.indexOf(a);
+    if (a == null || idx == null) return null;
+    if (m.id.isEmpty) return SelItem.folder(a, null, a.title);
+    final f = idx.items[m.id];
+    return f == null ? null : SelItem.folder(a, m.id, f.name);
+  }
+
+  Widget _tile(BuildContext context, Selection sel, MarksStore marks, Mark m) {
     final Account? a = library.store.accounts.where((x) => x.email == m.email).firstOrNull;
     final idx = a == null ? null : library.indexOf(a);
     final folderId = m.id.isEmpty ? null : m.id;
@@ -236,23 +307,33 @@ class BookmarksView extends StatelessWidget {
         ? '${a.title} · ${a.email}'
         : '${a.title} / ${idx.pathTo(folderId).map((x) => x.name).join(' / ')}';
     final files = folderId == null ? library.countFor(a) : f!.files;
-    return ListTile(
-      leading: Icon(Icons.folder, color: Color(a.color)),
+    final item = SelItem.folder(a, folderId, name);
+    return RowHighlight(
+      selected: sel.has(item),
+      child: ListTile(
+      leading: rowLeading(context, Icon(Icons.folder, color: Color(a.color)),
+          selecting: sel.active, selected: sel.has(item), size: 24),
+      onLongPress: sel.active
+          ? () => sel.toggle(item)
+          : f == null
+              ? () => sel.start(item)
+              : () => showFolderActions(context, library, a, f, onSelect: () => sel.start(item)),
       title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: folderSubtitle(
           library, a.email, folderId, '$path\n$files ${files == 1 ? 'canción' : 'canciones'}',
           maxLines: 2),
       isThreeLine: true,
-      onTap: () => Navigator.push(
+      onTap: sel.active ? () => sel.toggle(item) : () => Navigator.push(
         context,
         MaterialPageRoute<void>(
             builder: (_) =>
                 FolderPage(library: library, player: player, account: a, folderId: folderId)),
       ),
-      trailing: IconButton(
+      trailing: sel.active ? null : IconButton(
         tooltip: 'Quitar de Marcadores',
         icon: const Icon(Icons.bookmark_remove_outlined),
         onPressed: () => marks.removeBookmark(m),
+      ),
       ),
     );
   }

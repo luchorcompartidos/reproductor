@@ -51,6 +51,8 @@ class Track {
   Track(this.account, this.item, this.folder,
       {this.folderId = '', this.tag, this.fallbackArtist});
 
+  /// Cuenta + archivo: la identifica en toda la app.
+  late final String key = '${account.email}|${item.id}';
   late final String title = _nz(tag?.title) ?? trackTitle(item.name);
   late final String artist =
       _nz(tag?.artist) ?? _nz(tag?.albumArtist) ?? fallbackArtist ?? unknownArtist;

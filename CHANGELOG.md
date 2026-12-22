@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. El detalle de cada etapa (E0–E6) está en `README.md`.
 
+- v0.1.11 — Selección múltiple de canciones y carpetas con acciones en lote (reproducir, cola, lista, descargar, quitar descarga, Favoritos, Marcadores, quitar de la lista); la canción que suena, señalada en la carpeta o lista de origen; mantener apretado el reproductor de abajo abre el detalle.
 - v0.1.10 — Listas: marcar como Favoritas (quedan arriba, la más reciente primero), ordenar arrastrando con ≡ y criterios de orden (manual, nombre, creación, modificación, cantidad de canciones).
 - v0.1.9 — Transmitiendo, las teclas de volumen de Android manejan el volumen del parlante (Sonos, Google Cast) y el control de Android es el del parlante; títulos de canción largos en dos líneas (la 2.ª se desplaza si tampoco entra).
 - v0.1.8 — El detalle de una canción ya no queda cortado abajo (los botones Agregar a lista, Descargar, Renombrar, Mover y Abrir en Drive quedaban tapados): la hoja crece y se desliza; lo mismo en las opciones de una carpeta.

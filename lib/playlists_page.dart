@@ -9,6 +9,7 @@ import 'player.dart';
 import 'two_line_title.dart';
 import 'player_page.dart';
 import 'playlists.dart';
+import 'selection.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -34,10 +35,10 @@ Future<String?> _askName(BuildContext context, {String title = 'Lista nueva', St
   );
 }
 
-/// Elegir (o crear) una lista y agregarle [tracks].
-Future<void> addToPlaylist(
+/// Elegir (o crear) una lista y agregarle [tracks]. Devuelve false si se canceló.
+Future<bool> addToPlaylist(
     BuildContext context, PlaylistStore lists, List<Track> tracks) async {
-  if (tracks.isEmpty) return;
+  if (tracks.isEmpty) return false;
   final messenger = ScaffoldMessenger.of(context);
   final choice = await showModalBottomSheet<Object>(
     context: context,
@@ -71,21 +72,22 @@ Future<void> addToPlaylist(
       ),
     ),
   );
-  if (choice == null || !context.mounted) return;
+  if (choice == null || !context.mounted) return false;
   Playlist? target;
   if (choice == 'new') {
     final name = await _askName(context);
-    if (name == null) return;
+    if (name == null) return false;
     target = lists.create(name);
   } else if (choice is Playlist) {
     target = choice;
   }
-  if (target == null) return;
+  if (target == null) return false;
   final n = lists.addTracks(target, tracks);
   messenger.showSnackBar(SnackBar(
       content: Text(n == 0
           ? 'Ya estaban en "${target.name}"'
           : 'Agregadas a "${target.name}": $n')));
+  return true;
 }
 
 /// Pestaña Listas.
@@ -135,7 +137,7 @@ class PlaylistsView extends StatelessWidget {
                     icon: const Icon(Icons.play_arrow),
                     onPressed: () {
                       final tracks = resolve(library, p);
-                      if (tracks.isNotEmpty) player.playList(tracks, 0);
+                      if (tracks.isNotEmpty) player.playList(tracks, 0, source: 'list|${p.id}');
                     },
                   ),
                   if (dragIndex != null)
@@ -275,9 +277,11 @@ class PlaylistPage extends StatelessWidget {
       required this.playlistId});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionScope(builder: _page);
+
+  Widget _page(BuildContext context, Selection sel) {
     return AnimatedBuilder(
-      animation: Listenable.merge([lists, library]),
+      animation: Listenable.merge([lists, library, player.nowPlaying]),
       builder: (context, _) {
         final p = lists.byId(playlistId);
         if (p == null) {
@@ -288,6 +292,7 @@ class PlaylistPage extends StatelessWidget {
           );
         }
         final items = p.items;
+        final source = 'list|$playlistId';
         final tracks = [for (final i in items) library.trackByKey(i.email, i.id)];
         final playable = tracks.whereType<Track>().toList();
         return Scaffold(
@@ -299,17 +304,19 @@ class PlaylistPage extends StatelessWidget {
               IconButton(
                 tooltip: 'Reproducir',
                 icon: const Icon(Icons.play_arrow),
-                onPressed: playable.isEmpty ? null : () => player.playList(playable, 0),
+                onPressed: playable.isEmpty ? null : () => player.playList(playable, 0, source: source),
               ),
               IconButton(
                 tooltip: 'Aleatorio',
                 icon: const Icon(Icons.shuffle),
-                onPressed: playable.isEmpty ? null : () => player.playShuffled(playable),
+                onPressed: playable.isEmpty ? null : () => player.playShuffled(playable, source: source),
               ),
               ...[downloadAllButton(context, library, playable)].whereType<Widget>(),
               PopupMenuButton<String>(
                 onSelected: (v) async {
-                  if (v == 'fav') {
+                  if (v == 'select') {
+                    sel.start();
+                  } else if (v == 'fav') {
                     lists.toggleFavorite(p);
                   } else if (v == 'rename') {
                     final name = await _askName(context, title: 'Renombrar', initial: p.name);
@@ -337,6 +344,8 @@ class PlaylistPage extends StatelessWidget {
                   }
                 },
                 itemBuilder: (_) => [
+                  if (items.isNotEmpty)
+                    const PopupMenuItem(value: 'select', child: Text('Seleccionar varias')),
                   PopupMenuItem(
                       value: 'fav',
                       child: Text(p.isFavorite ? 'Quitar de Favoritas' : 'Marcar como Favorita')),
@@ -357,7 +366,20 @@ class PlaylistPage extends StatelessWidget {
                     ),
                   ),
                 )
-              : ReorderableListView.builder(
+              : SelectionBody(
+                  sel: sel,
+                  library: library,
+                  player: player,
+                  source: source,
+                  items: [for (var i = 0; i < items.length; i++) _selItem(items[i], tracks[i])],
+                  extra: [
+                    SelAction(
+                        Icons.playlist_remove,
+                        'Quitar de la lista',
+                        (chosen) => lists.removeItems(
+                            p, {for (final i in chosen) '${i.email}|${i.id}'})),
+                  ],
+                  child: ReorderableListView.builder(
                   padding: const EdgeInsets.only(bottom: 24),
                   itemCount: items.length,
                   buildDefaultDragHandles: false,
@@ -365,33 +387,50 @@ class PlaylistPage extends StatelessWidget {
                   itemBuilder: (context, i) {
                     final t = tracks[i];
                     final key = ValueKey('${items[i].email}|${items[i].id}|$i');
+                    final item = _selItem(items[i], t);
+                    final selected = sel.has(item);
                     if (t == null) {
-                      return ListTile(
+                      return RowHighlight(
                         key: key,
-                        enabled: false,
-                        leading: const Icon(Icons.music_off_outlined),
+                        selected: selected,
+                        child: ListTile(
+                        enabled: sel.active,
+                        onTap: () => sel.toggle(item),
+                        leading: rowLeading(context, const Icon(Icons.music_off_outlined),
+                            selecting: sel.active, selected: selected, size: 24),
                         title: Text(items[i].name.isEmpty ? 'Canción' : items[i].name),
                         subtitle: Text('No disponible (${items[i].email})'),
-                        trailing: IconButton(
+                        trailing: sel.active ? null : IconButton(
                           tooltip: 'Quitar de la lista',
                           icon: const Icon(Icons.remove_circle_outline),
                           onPressed: () => lists.removeAt(p, i),
                         ),
+                        ),
                       );
                     }
                     final pos = playable.indexOf(t);
-                    return ListTile(
+                    final playing = player.isPlayingFrom(source, t);
+                    void play() =>
+                        player.playList(playable, pos < 0 ? 0 : pos, source: source);
+                    return RowHighlight(
                       key: key,
-                      leading: CoverImage(library: library, track: t, size: 40),
+                      playing: playing,
+                      selected: selected,
+                      child: ListTile(
+                      leading: rowLeading(
+                          context, CoverImage(library: library, track: t, size: 40),
+                          selecting: sel.active, selected: selected, playing: playing),
                       title: TwoLineTitle(t.title),
                       subtitle: trackSubtitle(
                           library, t, '${t.artist} · ${t.album}\n${library.locationOf(t)}',
                           maxLines: 2),
                       isThreeLine: true,
-                      onTap: () => player.playList(playable, pos < 0 ? 0 : pos),
-                      onLongPress: () => showTrackSheet(context, library, t,
-                          onPlay: () => player.playList(playable, pos < 0 ? 0 : pos)),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      onTap: sel.active ? () => sel.toggle(item) : play,
+                      onLongPress: sel.active
+                          ? () => sel.toggle(item)
+                          : () => showTrackSheet(context, library, t,
+                              onPlay: play, onSelect: () => sel.start(item)),
+                      trailing: sel.active ? null : Row(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(
                           tooltip: 'Quitar de la lista',
                           icon: const Icon(Icons.remove_circle_outline),
@@ -405,11 +444,15 @@ class PlaylistPage extends StatelessWidget {
                           ),
                         ),
                       ]),
+                      ),
                     );
                   },
-                ),
+                )),
         );
       },
     );
   }
+
+  SelItem _selItem(PlaylistItem i, Track? t) =>
+      t != null ? SelItem.track(t) : SelItem.missing(i.email, i.id, i.name);
 }

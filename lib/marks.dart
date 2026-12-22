@@ -111,6 +111,41 @@ class MarksStore extends ChangeNotifier {
     _save();
   }
 
+  /// Agrega o quita varias canciones de una vez (las que ya están así quedan igual).
+  void setFavorites(List<Track> tracks, bool on) {
+    if (on) {
+      final have = {for (final m in favorites) m.key};
+      favorites.insertAll(0, [
+        for (final t in tracks)
+          if (have.add(t.key)) Mark(t.account.email, t.item.id, t.item.name, _now),
+      ]);
+    } else {
+      final keys = {for (final t in tracks) t.key};
+      favorites.removeWhere((m) => keys.contains(m.key));
+    }
+    _save();
+  }
+
+  /// Lo mismo con carpetas: (cuenta, id, nombre).
+  void setBookmarks(List<(String, String, String)> folders, bool on) {
+    if (on) {
+      final have = {for (final m in bookmarks) m.key};
+      bookmarks.insertAll(0, [
+        for (final (email, id, name) in folders)
+          if (have.add('$email|$id')) Mark(email, id, name, _now),
+      ]);
+    } else {
+      final keys = {for (final (email, id, _) in folders) '$email|$id'};
+      bookmarks.removeWhere((m) => keys.contains(m.key));
+    }
+    _save();
+  }
+
+  void removeRecents(Set<String> keys) {
+    recents.removeWhere((m) => keys.contains(m.key));
+    _save();
+  }
+
   void removeFavorite(Mark m) {
     favorites.removeWhere((x) => x.key == m.key);
     _save();

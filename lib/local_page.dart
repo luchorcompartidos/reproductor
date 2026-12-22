@@ -10,6 +10,7 @@ import 'nav.dart';
 import 'player.dart';
 import 'player_page.dart';
 import 'playlists_page.dart';
+import 'selection.dart';
 
 /// Archivos de audio del dispositivo, mapeados sin subirlos a Google ("archivo Local").
 class LocalPage extends StatelessWidget {
@@ -55,10 +56,12 @@ class LocalPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionScope(builder: _page);
+
+  Widget _page(BuildContext context, Selection sel) {
     final local = library.local!;
     return AnimatedBuilder(
-      animation: Listenable.merge([library, local]),
+      animation: Listenable.merge([library, local, player.nowPlaying]),
       builder: (context, _) {
         final tracks = library.localTracks
           ..sort((a, b) {
@@ -92,12 +95,12 @@ class LocalPage extends StatelessWidget {
               IconButton(
                 tooltip: 'Reproducir todo',
                 icon: const Icon(Icons.play_arrow),
-                onPressed: tracks.isEmpty ? null : () => player.playList(tracks, 0),
+                onPressed: tracks.isEmpty ? null : () => player.playList(tracks, 0, source: 'local'),
               ),
               IconButton(
                 tooltip: 'Aleatorio',
                 icon: const Icon(Icons.shuffle),
-                onPressed: tracks.isEmpty ? null : () => player.playShuffled(tracks),
+                onPressed: tracks.isEmpty ? null : () => player.playShuffled(tracks, source: 'local'),
               ),
               if (library.lists != null)
                 IconButton(
@@ -108,7 +111,7 @@ class LocalPage extends StatelessWidget {
                 ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
+          floatingActionButton: sel.active ? null : FloatingActionButton.extended(
             icon: const Icon(Icons.add),
             label: const Text('Agregar'),
             onPressed: () async {
@@ -137,7 +140,13 @@ class LocalPage extends StatelessWidget {
               if (v == 'files') await _addFiles(context);
             },
           ),
-          body: ListView(
+          body: SelectionBody(
+            sel: sel,
+            library: library,
+            player: player,
+            source: 'local',
+            items: [for (final t in tracks) SelItem.track(t)],
+            child: ListView(
             padding: const EdgeInsets.only(bottom: 88),
             children: [
               Card(
@@ -183,15 +192,26 @@ class LocalPage extends StatelessWidget {
                       'una carpeta o archivos de audio de este dispositivo.',
                       textAlign: TextAlign.center),
                 ),
+              if (tracks.isNotEmpty && !sel.active)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: sel.start,
+                    icon: const Icon(Icons.checklist),
+                    label: const Text('Seleccionar varias'),
+                  ),
+                ),
               for (var i = 0; i < tracks.length; i++)
                 TrackTile(
                   library: library,
                   track: tracks[i],
                   showAccount: false,
-                  onPlay: () => player.playList(tracks, i),
+                  selection: sel,
+                  playing: player.isPlayingFrom('local', tracks[i]),
+                  onPlay: () => player.playList(tracks, i, source: 'local'),
                 ),
             ],
-          ),
+          )),
         );
       },
     );

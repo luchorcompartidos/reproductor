@@ -9,6 +9,7 @@ import 'offline.dart';
 import 'nav.dart';
 import 'player.dart';
 import 'player_page.dart';
+import 'selection.dart';
 
 /// Descarga las que faltan; si ya están todas, ofrece quitarlas.
 Future<void> downloadAll(BuildContext context, Library library, List<Track> all0) async {
@@ -90,10 +91,12 @@ class DownloadsPage extends StatelessWidget {
   const DownloadsPage({super.key, required this.library, required this.player});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionScope(builder: _page);
+
+  Widget _page(BuildContext context, Selection sel) {
     final off = library.offline!;
     return AnimatedBuilder(
-      animation: Listenable.merge([library, off]),
+      animation: Listenable.merge([library, off, player.nowPlaying]),
       builder: (context, _) {
         final scheme = Theme.of(context).colorScheme;
         final list = off.entries.values.toList()
@@ -109,12 +112,12 @@ class DownloadsPage extends StatelessWidget {
               IconButton(
                 tooltip: 'Reproducir todas',
                 icon: const Icon(Icons.play_arrow),
-                onPressed: playable.isEmpty ? null : () => player.playList(playable, 0),
+                onPressed: playable.isEmpty ? null : () => player.playList(playable, 0, source: 'downloads'),
               ),
               IconButton(
                 tooltip: 'Aleatorio',
                 icon: const Icon(Icons.shuffle),
-                onPressed: playable.isEmpty ? null : () => player.playShuffled(playable),
+                onPressed: playable.isEmpty ? null : () => player.playShuffled(playable, source: 'downloads'),
               ),
               IconButton(
                 tooltip: 'Quitar todas las descargas',
@@ -143,7 +146,13 @@ class DownloadsPage extends StatelessWidget {
               ),
             ],
           ),
-          body: ListView(
+          body: SelectionBody(
+            sel: sel,
+            library: library,
+            player: player,
+            source: 'downloads',
+            items: [for (final t in playable) SelItem.track(t)],
+            child: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
               ListTile(
@@ -151,6 +160,11 @@ class DownloadsPage extends StatelessWidget {
                 title: Text('${list.length} ${list.length == 1 ? 'canción' : 'canciones'} · '
                     '${formatBytes(off.totalBytes)}'),
                 subtitle: const Text('Suenan desde el equipo, aunque no haya conexión.'),
+                trailing: IconButton(
+                  tooltip: 'Seleccionar varias',
+                  icon: const Icon(Icons.checklist),
+                  onPressed: playable.isEmpty ? null : sel.start,
+                ),
               ),
               if (off.busy)
                 ListTile(
@@ -177,37 +191,50 @@ class DownloadsPage extends StatelessWidget {
                   ),
                 ),
               for (var i = 0; i < list.length; i++)
-                ListTile(
-                  leading: CoverImage(library: library, track: tracks[i], size: 40),
-                  title: Text(tracks[i]?.title ?? list[i].name,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: tracks[i] == null
-                      ? Text('Ya no está en la biblioteca · ${formatBytes(list[i].size)}',
-                          maxLines: 2, overflow: TextOverflow.ellipsis)
-                      : trackSubtitle(
-                          library,
-                          tracks[i]!,
-                          '${tracks[i]!.artist} · ${formatBytes(list[i].size)}\n'
-                          '${library.locationOf(tracks[i]!)}',
-                          maxLines: 2),
-                  onLongPress: tracks[i] == null
-                      ? null
-                      : () => showTrackSheet(context, library, tracks[i]!,
-                          onPlay: () => player.playList(playable, playable.indexOf(tracks[i]!))),
-                  isThreeLine: tracks[i] != null,
-                  onTap: tracks[i] == null
-                      ? null
-                      : () => player.playList(playable, playable.indexOf(tracks[i]!)),
-                  trailing: IconButton(
-                    tooltip: 'Quitar descarga',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => off.removeKey(list[i].key),
-                  ),
-                ),
+                _tile(context, sel, off, list[i], tracks[i], playable),
             ],
-          ),
+          )),
         );
       },
+    );
+  }
+
+  Widget _tile(BuildContext context, Selection sel, OfflineStore off, OfflineEntry e, Track? t,
+      List<Track> playable) {
+    final item = t == null ? null : SelItem.track(t);
+    final selected = item != null && sel.has(item);
+    final playing = t != null && player.isPlayingFrom('downloads', t);
+    void play() => player.playList(playable, playable.indexOf(t!), source: 'downloads');
+    return RowHighlight(
+      playing: playing,
+      selected: selected,
+      child: ListTile(
+        enabled: !sel.active || t != null,
+        leading: rowLeading(context, CoverImage(library: library, track: t, size: 40),
+            selecting: sel.active && t != null, selected: selected, playing: playing),
+        title: Text(t?.title ?? e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: t == null
+            ? Text('Ya no está en la biblioteca · ${formatBytes(e.size)}',
+                maxLines: 2, overflow: TextOverflow.ellipsis)
+            : trackSubtitle(library, t,
+                '${t.artist} · ${formatBytes(e.size)}\n${library.locationOf(t)}',
+                maxLines: 2),
+        isThreeLine: t != null,
+        onTap: item == null ? null : (sel.active ? () => sel.toggle(item) : play),
+        onLongPress: item == null
+            ? null
+            : sel.active
+                ? () => sel.toggle(item)
+                : () => showTrackSheet(context, library, t!,
+                    onPlay: play, onSelect: () => sel.start(item)),
+        trailing: sel.active
+            ? null
+            : IconButton(
+                tooltip: 'Quitar descarga',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => off.removeKey(e.key),
+              ),
+      ),
     );
   }
 }

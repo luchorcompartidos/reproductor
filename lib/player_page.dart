@@ -32,6 +32,10 @@ class MiniPlayer extends StatelessWidget {
           color: scheme.surfaceContainerHigh,
           child: InkWell(
             onTap: () => openNowPlaying(context, player),
+            // Mismo detalle que en una carpeta o lista (con el dato al día, por si se renombró).
+            onLongPress: () => showTrackSheet(context, player.library,
+                player.library.trackByKey(t.account.email, t.item.id) ?? t,
+                onPlay: player.playing ? null : () => player.resume()),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

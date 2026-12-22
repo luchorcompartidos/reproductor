@@ -16,6 +16,7 @@ import 'upload_ui.dart';
 import 'local_files.dart';
 import 'local_page.dart';
 import 'player_page.dart';
+import 'selection.dart';
 import 'playlists_page.dart';
 
 int _byName(DriveItem a, DriveItem b) => normalize(a.name).compareTo(normalize(b.name));
@@ -50,9 +51,13 @@ class _LibraryViewState extends State<LibraryView> {
 
   @override
   Widget build(BuildContext context) {
+    return SelectionScope(builder: _content);
+  }
+
+  Widget _content(BuildContext context, Selection sel) {
     final lib = widget.library;
     return AnimatedBuilder(
-      animation: lib,
+      animation: Listenable.merge([lib, widget.player.nowPlaying]),
       builder: (context, _) {
         final accounts = lib.store.accounts;
         final searching = _query.trim().isNotEmpty;
@@ -79,6 +84,8 @@ class _LibraryViewState extends State<LibraryView> {
         ];
 
         Widget content;
+        var selectable = const <SelItem>[];
+        final source = searching ? 'search|${_query.trim()}' : 'all';
         final hasLocal = lib.hasLocal;
         if (accounts.isEmpty && !hasLocal) {
           content = const _Empty(
@@ -86,6 +93,7 @@ class _LibraryViewState extends State<LibraryView> {
                   'y su música aparece acá.');
         } else if (searching || _mode == 3) {
           final list = searching ? lib.search(_query) : lib.tracks;
+          if (sel.active) selectable = [for (final t in list) SelItem.track(t)];
           content = list.isEmpty
               ? _Empty(
                   text: searching
@@ -98,15 +106,18 @@ class _LibraryViewState extends State<LibraryView> {
                     if (i == 0) {
                       return _PlayBar(
                         count: list.length,
-                        onPlay: () => widget.player.playList(list, 0),
-                        onShuffle: () => widget.player.playShuffled(list),
+                        onPlay: () => widget.player.playList(list, 0, source: source),
+                        onShuffle: () => widget.player.playShuffled(list, source: source),
+                        onSelect: sel.start,
                       );
                     }
                     return TrackTile(
                       library: lib,
                       track: list[i - 1],
                       showAccount: true,
-                      onPlay: () => widget.player.playList(list, i - 1),
+                      selection: sel,
+                      playing: widget.player.isPlayingFrom(source, list[i - 1]),
+                      onPlay: () => widget.player.playList(list, i - 1, source: source),
                     );
                   },
                 );
@@ -209,7 +220,10 @@ class _LibraryViewState extends State<LibraryView> {
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
               child: TextField(
                 controller: _search,
-                onChanged: (v) => setState(() => _query = v),
+                onChanged: (v) {
+                  sel.clear();
+                  setState(() => _query = v);
+                },
                 decoration: InputDecoration(
                   hintText: 'Buscar canción, artista, álbum o carpeta',
                   prefixIcon: const Icon(Icons.search),
@@ -220,10 +234,13 @@ class _LibraryViewState extends State<LibraryView> {
                       : IconButton(
                           tooltip: 'Borrar',
                           icon: const Icon(Icons.close),
-                          onPressed: () => setState(() {
-                            _search.clear();
-                            _query = '';
-                          }),
+                          onPressed: () {
+                            sel.clear();
+                            setState(() {
+                              _search.clear();
+                              _query = '';
+                            });
+                          },
                         ),
                 ),
               ),
@@ -240,7 +257,10 @@ class _LibraryViewState extends State<LibraryView> {
                     ButtonSegment(value: 3, label: Text('Todas')),
                   ],
                   selected: {_mode},
-                  onSelectionChanged: (s) => setState(() => _mode = s.first),
+                  onSelectionChanged: (s) {
+                    sel.clear();
+                    setState(() => _mode = s.first);
+                  },
                 ),
               ),
             ...status,
@@ -249,7 +269,16 @@ class _LibraryViewState extends State<LibraryView> {
                 icon: Icon(Icons.info_outline, size: 18),
                 text: 'En la web la música se vuelve a leer cada vez que abrís la página.',
               ),
-            Expanded(child: content),
+            Expanded(
+              child: SelectionBody(
+                sel: sel,
+                library: lib,
+                player: widget.player,
+                items: selectable,
+                source: source,
+                child: content,
+              ),
+            ),
           ],
         );
       },
@@ -270,26 +299,28 @@ class FolderPage extends StatelessWidget {
       required this.account,
       this.folderId});
 
-  /// Todas las canciones de esta carpeta y sus subcarpetas, ordenadas por ruta y nombre.
-  List<Track> _allSongs(AccountIndex idx) {
-    final ids = folderId == null
-        ? [...idx.descendants(idx.rootId), ...idx.descendants(otherId)]
-        : idx.descendants(folderId!);
-    final out = <({String key, Track track})>[];
-    for (final id in ids) {
-      final it = idx.items[id];
-      if (it == null || !isAudioItem(it)) continue;
-      final t = library.trackFor(account, it);
-      out.add((key: normalize('${library.pathOf(t)}/${it.name}'), track: t));
-    }
-    out.sort((a, b) => a.key.compareTo(b.key));
-    return [for (final e in out) e.track];
+  /// Esta carpeta sola, o con todo lo de adentro (Reproducir todo).
+  String get _source => 'folder|${account.email}|${folderId ?? ''}';
+  String get _tree => 'tree|${account.email}|${folderId ?? ''}';
+
+  /// Lo que suena se eligió desde acá: en esta carpeta, o con «Reproducir todo» en esta
+  /// o en una de más arriba.
+  bool _playsFromHere(AccountIndex idx) {
+    final src = player.source;
+    if (src == null) return false;
+    if (src == _source || src == _tree || src == 'tree|${account.email}|') return true;
+    final id = folderId;
+    return id != null && idx.pathTo(id).any((f) => src == 'tree|${account.email}|${f.id}');
   }
 
+  List<Track> _allSongs() => songsUnder(library, account, folderId);
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionScope(builder: _page);
+
+  Widget _page(BuildContext context, Selection sel) {
     return AnimatedBuilder(
-      animation: library,
+      animation: Listenable.merge([library, player.nowPlaying]),
       builder: (context, _) {
         final idx = library.indexOf(account);
         if (idx == null) {
@@ -310,6 +341,15 @@ class FolderPage extends StatelessWidget {
         final path = id == null
             ? account.email
             : '${account.title} / ${idx.pathTo(id).map((f) => f.name).join(' / ')}';
+        final here = _playsFromHere(idx);
+        final now = here ? player.current : null;
+        // Carpetas de adentro que contienen lo que suena (con «Reproducir todo»).
+        final nowParent = now == null || now.account.email != account.email
+            ? null
+            : idx.parentOf[now.item.id];
+        final nowPath = nowParent == null
+            ? const <String>{}
+            : {for (final f in idx.pathTo(nowParent)) f.id};
         final marked = library.marks?.isBookmarked(account.email, id) == true;
 
         return Scaffold(
@@ -355,15 +395,16 @@ class FolderPage extends StatelessWidget {
               IconButton(
                 tooltip: 'Reproducir todo (con subcarpetas)',
                 icon: const Icon(Icons.play_arrow),
-                onPressed: () => player.playList(_allSongs(idx), 0),
+                onPressed: () => player.playList(_allSongs(), 0, source: _tree),
               ),
               IconButton(
                 tooltip: 'Aleatorio (con subcarpetas)',
                 icon: const Icon(Icons.shuffle),
-                onPressed: () => player.playShuffled(_allSongs(idx)),
+                onPressed: () => player.playShuffled(_allSongs(), source: _tree),
               ),
               PopupMenuButton<String>(
                 onSelected: (v) async {
+                  if (v == 'select') sel.start();
                   if (v == 'mark') library.marks!.toggleBookmark(account.email, id, title);
                   final self = id == null ? null : idx.items[id];
                   if (v == 'rename' && self != null) renameEntry(context, library, account, self);
@@ -371,10 +412,12 @@ class FolderPage extends StatelessWidget {
                     final nav = Navigator.of(context);
                     if (await moveEntry(context, library, account, self)) nav.pop();
                   }
-                  if (v == 'list') addToPlaylist(context, library.lists!, _allSongs(idx));
-                  if (v == 'down') downloadAll(context, library, _allSongs(idx));
+                  if (v == 'list') addToPlaylist(context, library.lists!, _allSongs());
+                  if (v == 'down') downloadAll(context, library, _allSongs());
                 },
                 itemBuilder: (_) => [
+                  if (folders.isNotEmpty || songs.isNotEmpty)
+                    const PopupMenuItem(value: 'select', child: Text('Seleccionar varios')),
                   if (library.marks != null)
                     PopupMenuItem(
                         value: 'mark',
@@ -393,7 +436,7 @@ class FolderPage extends StatelessWidget {
               ),
             ],
           ),
-          floatingActionButton: (id == otherId || id == trashId)
+          floatingActionButton: (id == otherId || id == trashId || sel.active)
               ? null
               : FloatingActionButton.extended(
                   onPressed: () => startUpload(context, library, account, id ?? idx.rootId,
@@ -403,39 +446,66 @@ class FolderPage extends StatelessWidget {
                 ),
           body: (folders.isEmpty && songs.isEmpty)
               ? const _Empty(text: 'No hay canciones en esta carpeta.')
-              : ListView(
+              : SelectionBody(
+                  sel: sel,
+                  library: library,
+                  player: player,
+                  source: _source,
+                  items: [
+                    for (final f in folders) SelItem.folder(account, f.id, f.name),
+                    for (final t in songTracks) SelItem.track(t),
+                  ],
+                  child: ListView(
                   padding: const EdgeInsets.only(bottom: 88),
                   children: [
                     for (final f in folders)
-                      ListTile(
-                        leading: Icon(Icons.folder, color: Color(account.color)),
-                        title: Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                        subtitle: folderSubtitle(library, account.email, f.id,
-                            '${f.files} ${f.files == 1 ? 'canción' : 'canciones'}'),
-                        trailing: const Icon(Icons.chevron_right),
-                        onLongPress: () => showFolderActions(context, library, account, f),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                              builder: (_) => FolderPage(
-                                  library: library,
-                                  player: player,
-                                  account: account,
-                                  folderId: f.id)),
-                        ),
-                      ),
+                      _folderTile(context, sel, f, playing: nowPath.contains(f.id)),
                     if (folders.isNotEmpty && songs.isNotEmpty) const Divider(),
                     for (var i = 0; i < songTracks.length; i++)
                       TrackTile(
                         library: library,
                         track: songTracks[i],
                         showAccount: false,
-                        onPlay: () => player.playList(songTracks, i),
+                        selection: sel,
+                        playing: now?.key == songTracks[i].key,
+                        onPlay: () => player.playList(songTracks, i, source: _source),
                       ),
                   ],
-                ),
+                )),
         );
       },
+    );
+  }
+
+  Widget _folderTile(BuildContext context, Selection sel, DriveItem f, {required bool playing}) {
+    final item = SelItem.folder(account, f.id, f.name);
+    return RowHighlight(
+      playing: playing,
+      selected: sel.has(item),
+      child: ListTile(
+        leading: rowLeading(context, Icon(Icons.folder, color: Color(account.color)),
+            selecting: sel.active, selected: sel.has(item), size: 24),
+        title: Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: folderSubtitle(library, account.email, f.id,
+            '${f.files} ${f.files == 1 ? 'canción' : 'canciones'}'),
+        trailing: sel.active
+            ? null
+            : playing
+                ? Icon(Icons.equalizer, color: Theme.of(context).colorScheme.primary)
+                : const Icon(Icons.chevron_right),
+        onLongPress: sel.active
+            ? () => sel.toggle(item)
+            : () => showFolderActions(context, library, account, f,
+                onSelect: () => sel.start(item)),
+        onTap: sel.active
+            ? () => sel.toggle(item)
+            : () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                      builder: (_) => FolderPage(
+                          library: library, player: player, account: account, folderId: f.id)),
+                ),
+      ),
     );
   }
 }
@@ -507,6 +577,12 @@ class TrackTile extends StatelessWidget {
 
   /// Botón extra a la derecha (por ejemplo, quitar de Recientes o Favoritos).
   final Widget? extra;
+
+  /// Selección múltiple de la pantalla (null = no tiene).
+  final Selection? selection;
+
+  /// Es la que suena, y se dio reproducir desde esta pantalla.
+  final bool playing;
   const TrackTile(
       {super.key,
       required this.library,
@@ -515,6 +591,8 @@ class TrackTile extends StatelessWidget {
       required this.onPlay,
       this.hideCover = false,
       this.showLocation,
+      this.selection,
+      this.playing = false,
       this.extra});
 
   @override
@@ -524,8 +602,13 @@ class TrackTile extends StatelessWidget {
     final hasArtist = track.tag?.artist != null || track.tag?.albumArtist != null;
     final number = track.tag?.track;
     final location = showLocation ?? showAccount;
-    return ListTile(
-      leading: showAccount
+    final sel = selection;
+    final item = SelItem.track(track);
+    final selecting = sel?.active == true;
+    final selected = sel?.has(item) == true;
+    void sheet() => showTrackSheet(context, library, track,
+        onPlay: onPlay, onSelect: sel == null ? null : () => sel.start(item));
+    final leading = showAccount
           ? CoverImage(library: library, track: track, size: 40)
           : (number != null && !showAccount && hideCover
               ? SizedBox(
@@ -534,7 +617,16 @@ class TrackTile extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium),
                 )
-              : CoverImage(library: library, track: track, size: 40)),
+              : CoverImage(library: library, track: track, size: 40));
+    return RowHighlight(
+      playing: playing,
+      selected: selected,
+      child: ListTile(
+      leading: rowLeading(context, leading,
+          selecting: selecting,
+          selected: selected,
+          playing: playing,
+          size: !showAccount && hideCover && number != null ? 32 : 40),
       title: TwoLineTitle(track.title),
       subtitle: trackSubtitle(
         library,
@@ -544,23 +636,27 @@ class TrackTile extends StatelessWidget {
         maxLines: location ? 2 : 1,
       ),
       isThreeLine: location,
-      onTap: onPlay,
-      onLongPress: () => showTrackSheet(context, library, track, onPlay: onPlay),
+      onTap: selecting ? () => sel!.toggle(item) : onPlay,
+      onLongPress: selecting ? () => sel!.toggle(item) : sheet,
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         OfflineBadge(library: library, track: track),
-        if (extra != null) extra!,
-        IconButton(
-          tooltip: 'Detalle',
-          icon: const Icon(Icons.info_outline),
-          onPressed: () => showTrackSheet(context, library, track, onPlay: onPlay),
-        ),
+        if (extra != null && !selecting) extra!,
+        if (!selecting)
+          IconButton(
+            tooltip: 'Detalle',
+            icon: const Icon(Icons.info_outline),
+            onPressed: sheet,
+          ),
       ]),
+      ),
     );
   }
 }
 
 /// Detalle de una canción.
-void showTrackSheet(BuildContext context, Library library, Track t, {VoidCallback? onPlay}) {
+/// [onSelect]: entra en selección múltiple con esta canción marcada (si la pantalla la tiene).
+void showTrackSheet(BuildContext context, Library library, Track t,
+    {VoidCallback? onPlay, VoidCallback? onSelect}) {
   final it = t.item;
   showModalBottomSheet<void>(
     context: context,
@@ -607,6 +703,15 @@ void showTrackSheet(BuildContext context, Library library, Track t, {VoidCallbac
                     },
                     icon: const Icon(Icons.play_arrow),
                     label: const Text('Reproducir'),
+                  ),
+                if (onSelect != null)
+                  FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      onSelect();
+                    },
+                    icon: const Icon(Icons.checklist),
+                    label: const Text('Seleccionar'),
                   ),
                 if (library.marks != null)
                   FilledButton.tonalIcon(
@@ -819,9 +924,11 @@ class AlbumPage extends StatelessWidget {
       {super.key, required this.library, required this.player, required this.albumKey});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SelectionScope(builder: _page);
+
+  Widget _page(BuildContext context, Selection sel) {
     return AnimatedBuilder(
-      animation: library,
+      animation: Listenable.merge([library, player.nowPlaying]),
       builder: (context, _) {
         final al = library.albums.where((a) => a.key == albumKey).firstOrNull;
         if (al == null) {
@@ -832,6 +939,7 @@ class AlbumPage extends StatelessWidget {
           );
         }
         final tracks = al.tracks;
+        final source = 'album|$albumKey';
         // Si todo está en una misma carpeta, la ubicación va arriba; si no, en cada canción.
         final mixed = {for (final t in tracks) '${t.account.email}|${t.folderId}'}.length > 1;
         final accounts = mixed
@@ -843,6 +951,11 @@ class AlbumPage extends StatelessWidget {
             title: Text(al.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
               CastButton(player: player),
+              IconButton(
+                tooltip: 'Seleccionar varias',
+                icon: const Icon(Icons.checklist),
+                onPressed: tracks.isEmpty ? null : sel.start,
+              ),
               if (library.lists != null)
                 IconButton(
                   tooltip: 'Agregar el álbum a una lista',
@@ -852,7 +965,13 @@ class AlbumPage extends StatelessWidget {
               ...[downloadAllButton(context, library, tracks)].whereType<Widget>(),
             ],
           ),
-          body: ListView(
+          body: SelectionBody(
+            sel: sel,
+            library: library,
+            player: player,
+            source: source,
+            items: [for (final t in tracks) SelItem.track(t)],
+            child: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
               const SizedBox(height: 8),
@@ -877,13 +996,13 @@ class AlbumPage extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   FilledButton.icon(
-                    onPressed: () => player.playList(tracks, 0),
+                    onPressed: () => player.playList(tracks, 0, source: source),
                     icon: const Icon(Icons.play_arrow),
                     label: const Text('Reproducir'),
                   ),
                   const SizedBox(width: 12),
                   FilledButton.tonalIcon(
-                    onPressed: () => player.playShuffled(tracks),
+                    onPressed: () => player.playShuffled(tracks, source: source),
                     icon: const Icon(Icons.shuffle),
                     label: const Text('Aleatorio'),
                   ),
@@ -896,10 +1015,12 @@ class AlbumPage extends StatelessWidget {
                   showAccount: false,
                   hideCover: true,
                   showLocation: mixed,
-                  onPlay: () => player.playList(tracks, i),
+                  selection: sel,
+                  playing: player.isPlayingFrom(source, tracks[i]),
+                  onPlay: () => player.playList(tracks, i, source: source),
                 ),
             ],
-          ),
+          )),
         );
       },
     );
@@ -910,7 +1031,12 @@ class _PlayBar extends StatelessWidget {
   final int count;
   final VoidCallback onPlay;
   final VoidCallback onShuffle;
-  const _PlayBar({required this.count, required this.onPlay, required this.onShuffle});
+  final VoidCallback onSelect;
+  const _PlayBar(
+      {required this.count,
+      required this.onPlay,
+      required this.onShuffle,
+      required this.onSelect});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -922,6 +1048,10 @@ class _PlayBar extends StatelessWidget {
               onPressed: onPlay, icon: const Icon(Icons.play_arrow), label: const Text('Todo')),
           TextButton.icon(
               onPressed: onShuffle, icon: const Icon(Icons.shuffle), label: const Text('Aleatorio')),
+          IconButton(
+              tooltip: 'Seleccionar varias',
+              onPressed: onSelect,
+              icon: const Icon(Icons.checklist)),
         ]),
       );
 }
