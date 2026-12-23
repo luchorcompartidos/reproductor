@@ -93,6 +93,35 @@ CHOOSER = """class MainActivity : AudioServiceActivity() {
                 } catch (e: Exception) {
                     result.error("abrir", e.message, null)
                 }
+            } else if (call.method == "abrirCarpeta") {
+                // Carpeta del almacenamiento en el gestor de archivos (false = no se pudo)
+                try {
+                    val ruta = call.argument<String>("ruta") ?: ""
+                    val interno = android.os.Environment.getExternalStorageDirectory().path
+                    val id = when {
+                        ruta == interno || ruta.startsWith(interno + "/") ->
+                            "primary:" + ruta.removePrefix(interno).trim('/')
+                        ruta.startsWith("/storage/") -> {
+                            val resto = ruta.removePrefix("/storage/")
+                            resto.substringBefore('/') + ":" + resto.substringAfter('/', "").trim('/')
+                        }
+                        else -> ""
+                    }
+                    if (id.isEmpty()) {
+                        result.success(false)
+                    } else {
+                        val ver = android.content.Intent(android.content.Intent.ACTION_VIEW)
+                        ver.setDataAndType(
+                            android.provider.DocumentsContract.buildDocumentUri(
+                                "com.android.externalstorage.documents", id),
+                            "vnd.android.document/directory"
+                        )
+                        startActivity(ver)
+                        result.success(true)
+                    }
+                } catch (e: Exception) {
+                    result.success(false)
+                }
             } else {
                 result.notImplemented()
             }

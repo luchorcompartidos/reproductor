@@ -6,7 +6,9 @@ import 'cast_ui.dart';
 import 'library.dart';
 import 'library_page.dart';
 import 'local_files.dart';
+import 'local_io/local_io.dart' as io;
 import 'nav.dart';
+import 'open_ui.dart';
 import 'player.dart';
 import 'player_page.dart';
 import 'playlists_page.dart';
@@ -177,6 +179,9 @@ class LocalPage extends StatelessWidget {
                     leading: Icon(s.folder ? Icons.folder_outlined : Icons.audio_file_outlined),
                     title: Text(local.displayName(s),
                         maxLines: 2, overflow: TextOverflow.ellipsis),
+                    onTap: s.folder ? () => openLocalFolderInApp(context, library, s.path) : null,
+                    onLongPress:
+                        s.folder ? () => showLocalFolderActions(context, library, s.path) : null,
                     trailing: IconButton(
                       tooltip: 'Quitar (no borra el archivo original)',
                       icon: const Icon(Icons.close),
@@ -212,6 +217,135 @@ class LocalPage extends StatelessWidget {
                 ),
             ],
           )),
+        );
+      },
+    );
+  }
+}
+
+/// Una carpeta de este dispositivo: sus subcarpetas con audio y sus canciones.
+class LocalFolderPage extends StatelessWidget {
+  final Library library;
+  final PlayerController player;
+  final String dir;
+  const LocalFolderPage(
+      {super.key, required this.library, required this.player, required this.dir});
+
+  @override
+  Widget build(BuildContext context) => SelectionScope(builder: _page);
+
+  Widget _page(BuildContext context, Selection sel) {
+    final sep = dir.contains('\\') ? '\\' : '/';
+    // Sin la barra final, salvo la raíz de una unidad ("D:\").
+    final here = dir.length > 3 && dir.endsWith(sep) ? dir.substring(0, dir.length - 1) : dir;
+    final prefix = here.endsWith(sep) ? here : '$here$sep';
+    final source = 'localdir|$here';
+    final kept = io.isKeptCopy(prefix);
+    int byName(Track a, Track b) =>
+        a.item.name.toLowerCase().compareTo(b.item.name.toLowerCase());
+    return AnimatedBuilder(
+      animation: Listenable.merge([library, library.local, player.nowPlaying]),
+      builder: (context, _) {
+        final songs = <Track>[];
+        final below = <Track>[];
+        final subs = <String, int>{}; // subcarpeta → canciones (a cualquier nivel)
+        for (final t in library.localTracks) {
+          if (t.folderId == here) {
+            songs.add(t);
+          } else if (t.folderId.startsWith(prefix)) {
+            below.add(t);
+            final name = t.folderId.substring(prefix.length).split(sep).first;
+            subs[name] = (subs[name] ?? 0) + 1;
+          }
+        }
+        songs.sort(byName);
+        below.sort((a, b) {
+          final f = a.folderId.toLowerCase().compareTo(b.folderId.toLowerCase());
+          return f != 0 ? f : byName(a, b);
+        });
+        final all = [...songs, ...below];
+        final names = subs.keys.toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+        final base = io.baseName(here);
+        return Scaffold(
+          bottomNavigationBar: AppNavBar(player: player),
+          appBar: AppBar(
+            title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(kept ? 'Archivos agregados sueltos' : (base.isEmpty ? here : base),
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(kept ? localLabel : '$localLabel · $here',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall),
+            ]),
+            actions: [
+              CastButton(player: player),
+              IconButton(
+                tooltip: 'Reproducir todo (con subcarpetas)',
+                icon: const Icon(Icons.play_arrow),
+                onPressed: all.isEmpty ? null : () => player.playList(all, 0, source: source),
+              ),
+              IconButton(
+                tooltip: 'Aleatorio (con subcarpetas)',
+                icon: const Icon(Icons.shuffle),
+                onPressed: all.isEmpty ? null : () => player.playShuffled(all, source: source),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (v) {
+                  if (v == 'select') sel.start();
+                  if (v == 'list') addToPlaylist(context, library.lists!, all);
+                  if (v == 'explorer') openInExplorer(context, here);
+                  if (v == 'copy') copyText(context, here, 'Ruta de la carpeta copiada');
+                },
+                itemBuilder: (_) => [
+                  if (songs.isNotEmpty)
+                    const PopupMenuItem(value: 'select', child: Text('Seleccionar varias')),
+                  if (library.lists != null && all.isNotEmpty)
+                    const PopupMenuItem(value: 'list', child: Text('Agregar todo a una lista')),
+                  if (!kept) ...[
+                    const PopupMenuItem(
+                        value: 'explorer', child: Text('Abrir en el explorador de archivos')),
+                    const PopupMenuItem(value: 'copy', child: Text('Copiar ruta de la carpeta')),
+                  ],
+                ],
+              ),
+            ],
+          ),
+          body: all.isEmpty
+              ? const Center(child: Text('No hay canciones en esta carpeta.'))
+              : SelectionBody(
+                  sel: sel,
+                  library: library,
+                  player: player,
+                  source: source,
+                  items: [for (final t in songs) SelItem.track(t)],
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    children: [
+                      for (final n in names)
+                        ListTile(
+                          enabled: !sel.active,
+                          leading: const Icon(Icons.folder_outlined),
+                          title: Text(n, maxLines: 2, overflow: TextOverflow.ellipsis),
+                          subtitle: Text('${subs[n]} ${subs[n] == 1 ? 'canción' : 'canciones'}'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => openLocalFolderInApp(context, library, '$prefix$n'),
+                          onLongPress: () =>
+                              showLocalFolderActions(context, library, '$prefix$n'),
+                        ),
+                      if (names.isNotEmpty && songs.isNotEmpty) const Divider(),
+                      for (var i = 0; i < songs.length; i++)
+                        TrackTile(
+                          library: library,
+                          track: songs[i],
+                          showAccount: false,
+                          selection: sel,
+                          playing: player.isPlayingFrom(source, songs[i]),
+                          onPlay: () => player.playList(songs, i, source: source),
+                        ),
+                    ],
+                  ),
+                ),
         );
       },
     );

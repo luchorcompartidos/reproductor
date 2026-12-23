@@ -38,6 +38,7 @@ Future<void> main() async {
   await store.load();
   final library = Library(store);
   final player = PlayerController(library);
+  library.player = player;
   final lists = PlaylistStore(store);
   await lists.load();
   library.lists = lists;

@@ -23,6 +23,8 @@ Future<String> keepCopy(String path, String name) async => path;
 
 Future<void> deleteKept(String path) async {}
 
+Future<bool> openFolder(String dir, {String? file}) async => false;
+
 bool isKeptCopy(String path) => false;
 
 Stream<List<int>> openRead(String path) => throw UnsupportedError('web');

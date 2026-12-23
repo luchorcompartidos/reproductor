@@ -7,6 +7,7 @@ import 'drive_index.dart';
 import 'drive_ops.dart';
 import 'library.dart';
 import 'local_files.dart' show localEmail;
+import 'open_ui.dart';
 import 'uploads.dart' show requestWritePermission;
 
 int _byName(DriveItem a, DriveItem b) => normalize(a.name).compareTo(normalize(b.name));
@@ -506,13 +507,14 @@ class _FolderPickerPageState extends State<FolderPickerPage> {
   }
 }
 
-/// Opciones de una carpeta (mantener apretada o menú ⋮): Marcadores, renombrar, mover.
+/// Opciones de una carpeta (mantener apretada): abrir, enlace de Drive, Marcadores, renombrar, mover.
 Future<void> showFolderActions(
     BuildContext context, Library library, Account a, DriveItem f,
     {VoidCallback? onSelect}) async {
   final m = library.marks;
   final marked = m?.isBookmarked(a.email, f.id) == true;
   final editable = canEdit(library, a, f);
+  final link = driveFolderLink(f.id);
   final v = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -524,6 +526,23 @@ Future<void> showFolderActions(
           title: Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text('${a.title} · ${folderPath(library, a, parentIn(library, a, f))}'),
         ),
+        ListTile(
+          leading: const Icon(Icons.folder_open),
+          title: const Text('Abrir carpeta en Reproductor'),
+          onTap: () => Navigator.pop(ctx, 'open'),
+        ),
+        if (link != null) ...[
+          ListTile(
+            leading: const Icon(Icons.open_in_new),
+            title: const Text('Abrir en Google Drive'),
+            onTap: () => Navigator.pop(ctx, 'drive'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.link),
+            title: const Text('Copiar enlace de Google Drive'),
+            onTap: () => Navigator.pop(ctx, 'link'),
+          ),
+        ],
         if (m != null)
           ListTile(
             leading: Icon(marked ? Icons.bookmark_remove_outlined : Icons.bookmark_add_outlined),
@@ -553,6 +572,10 @@ Future<void> showFolderActions(
   );
   if (!context.mounted) return;
   if (v == 'select') onSelect?.call();
+  if (v == 'open') openFolderInApp(context, library, a, f.id);
+  if (v == 'drive') await openInDrive(context, a, link!);
+  if (v == 'link') await copyText(context, link!, 'Enlace de la carpeta copiado');
+  if (!context.mounted) return;
   if (v == 'mark') {
     m!.toggleBookmark(a.email, f.id, f.name);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(

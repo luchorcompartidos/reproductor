@@ -7,6 +7,7 @@ import 'drive_index.dart';
 import 'local_files.dart';
 import 'marks.dart';
 import 'offline.dart';
+import 'player.dart';
 import 'playlists.dart';
 import 'tag_store.dart';
 import 'tags.dart';
@@ -115,6 +116,9 @@ class Library extends ChangeNotifier {
   final IndexStore indexes =
       IndexStore(query: audioQuery, keep: keepItem, keyPrefix: 'audio_');
   final TagStore tags = TagStore();
+
+  /// Reproductor (se asigna al iniciar la app): para abrir una carpeta desde cualquier detalle.
+  PlayerController? player;
 
   /// Listas de reproducción (se asigna al iniciar la app).
   PlaylistStore? lists;

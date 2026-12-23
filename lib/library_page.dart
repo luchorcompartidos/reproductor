@@ -2,13 +2,13 @@ import 'cast_ui.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'accounts.dart';
 import 'drive_index.dart';
 import 'library.dart';
 import 'offline_page.dart';
 import 'nav.dart';
+import 'open_ui.dart';
 import 'ops_ui.dart';
 import 'player.dart';
 import 'two_line_title.dart';
@@ -412,6 +412,10 @@ class FolderPage extends StatelessWidget {
                     final nav = Navigator.of(context);
                     if (await moveEntry(context, library, account, self)) nav.pop();
                   }
+                  if (v == 'drive') openInDrive(context, account, driveFolderLink(id)!);
+                  if (v == 'link') {
+                    copyText(context, driveFolderLink(id)!, 'Enlace de la carpeta copiado');
+                  }
                   if (v == 'list') addToPlaylist(context, library.lists!, _allSongs());
                   if (v == 'down') downloadAll(context, library, _allSongs());
                 },
@@ -428,6 +432,11 @@ class FolderPage extends StatelessWidget {
                     const PopupMenuItem(value: 'rename', child: Text('Renombrar carpeta')),
                     const PopupMenuItem(
                         value: 'move', child: Text('Mover carpeta (a otra carpeta o cuenta)')),
+                  ],
+                  if (driveFolderLink(id) != null) ...[
+                    const PopupMenuItem(value: 'drive', child: Text('Abrir en Google Drive')),
+                    const PopupMenuItem(
+                        value: 'link', child: Text('Copiar enlace de Google Drive')),
                   ],
                   if (library.offline?.supported == true)
                     const PopupMenuItem(
@@ -769,16 +778,9 @@ void showTrackSheet(BuildContext context, Library library, Track t,
                     label: const Text('Mover'),
                   ),
                 ],
-                if (!t.isLocal)
-                FilledButton.tonalIcon(
-                  onPressed: () => launchUrl(
-                      Uri.parse('https://drive.google.com/file/d/${it.id}/view'),
-                      mode: LaunchMode.externalApplication),
-                  icon: const Icon(Icons.open_in_new),
-                  label: const Text('Abrir en Drive'),
-                ),
               ],
             ),
+            LocationActions(library: library, track: t, host: context),
           ],
         ),
       ),

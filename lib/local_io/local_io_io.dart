@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -90,13 +91,39 @@ Future<String> keepCopy(String path, String name) async {
   return target;
 }
 
-bool isKeptCopy(String path) => path.contains('${Platform.pathSeparator}locales${Platform.pathSeparator}');
+/// Solo en Android hay copias propias: en Windows, una carpeta del usuario llamada
+/// "locales" no se toca (en Android, tampoco las del almacenamiento: /storage/…).
+bool isKeptCopy(String path) =>
+    Platform.isAndroid && !path.startsWith('/storage/') && path.contains('/locales/');
 
 Future<void> deleteKept(String path) async {
   if (!isKeptCopy(path)) return;
   try {
     await File(path).delete();
   } catch (_) {}
+}
+
+const _canal = MethodChannel('reproductor/navegador');
+
+/// Abre [dir] en el explorador de archivos del equipo (Windows: con [file] señalado).
+/// false = no se pudo (en Android depende del gestor de archivos instalado).
+Future<bool> openFolder(String dir, {String? file}) async {
+  try {
+    if (Platform.isAndroid) {
+      return await _canal.invokeMethod<bool>('abrirCarpeta', {'ruta': dir}) ?? false;
+    }
+    if (!Platform.isWindows) return false;
+    final d = dir.replaceAll('/', r'\');
+    if (!await Directory(d).exists()) return false;
+    if (file != null && await File(file).exists()) {
+      await Process.start('explorer.exe', ['/select,', file.replaceAll('/', r'\')]);
+    } else {
+      await Process.start('explorer.exe', [d]);
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
 }
 
 Stream<List<int>> openRead(String path) => File(path).openRead();
