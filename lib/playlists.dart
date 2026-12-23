@@ -81,7 +81,7 @@ class Playlist {
 }
 
 /// Criterios de orden de la pestaña Listas. Las Favoritas van siempre arriba,
-/// de la marcada más recientemente a la más vieja.
+/// en su propio orden (la recién marcada primero, o como se arrastren).
 enum PlaylistSort {
   manual('Manual (arrastrar)'),
   nameAsc('Nombre (A-Z)'),
@@ -117,7 +117,7 @@ class PlaylistStore extends ChangeNotifier {
   /// según el criterio elegido.
   List<Playlist> get playlists => [...favorites, ...others];
 
-  /// Favoritas: de la marcada más recientemente a la más vieja.
+  /// Favoritas: la recién marcada primero, o como se hayan arrastrado ([reorderFavorites]).
   List<Playlist> get favorites =>
       _all.values.where((p) => !p.deleted && p.isFavorite).toList()
         ..sort((a, b) => b.fav.compareTo(a.fav));
@@ -153,6 +153,32 @@ class PlaylistStore extends ChangeNotifier {
   void toggleFavorite(Playlist p) {
     p.fav = p.isFavorite ? 0 : DateTime.now().millisecondsSinceEpoch;
     _touch(p, content: false);
+  }
+
+  /// Arrastrar y soltar entre las Favoritas (índices de [favorites]). Las mismas marcas de
+  /// tiempo se reparten en el orden nuevo: una que se marque después sigue entrando arriba.
+  void reorderFavorites(int oldIndex, int newIndex) {
+    final list = favorites;
+    if (oldIndex < 0 || oldIndex >= list.length) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (newIndex == oldIndex) return;
+    final times = [for (final p in list) p.fav];
+    final it = list.removeAt(oldIndex);
+    list.insert(newIndex.clamp(0, list.length), it);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (var k = 0; k < list.length; k++) {
+      // Siempre en baja, aunque dos se hayan marcado en el mismo milisegundo.
+      if (k > 0 && times[k] >= times[k - 1]) times[k] = times[k - 1] - 1;
+      if (list[k].fav != times[k]) {
+        list[k]
+          ..fav = times[k]
+          ..updated = now;
+      }
+    }
+    notifyListeners();
+    _saveLocal();
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(seconds: 2), sync);
   }
 
   /// Arrastrar y soltar entre las que no son favoritas (índices de [others]).

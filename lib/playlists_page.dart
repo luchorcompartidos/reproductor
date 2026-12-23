@@ -117,7 +117,7 @@ class PlaylistsView extends StatelessWidget {
         final rest = lists.others;
         final manual = lists.sort == PlaylistSort.manual;
 
-        Widget card(Playlist p, {int? dragIndex}) => Card(
+        Widget card(Playlist p, int dragIndex) => Card(
               key: ValueKey(p.id),
               child: ListTile(
                 contentPadding: const EdgeInsets.only(left: 16, right: 4),
@@ -140,16 +140,13 @@ class PlaylistsView extends StatelessWidget {
                       if (tracks.isNotEmpty) player.playList(tracks, 0, source: 'list|${p.id}');
                     },
                   ),
-                  if (dragIndex != null)
-                    ReorderableDragStartListener(
-                      index: dragIndex,
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                        child: Icon(Icons.drag_handle),
-                      ),
-                    )
-                  else
-                    const SizedBox(width: 40),
+                  ReorderableDragStartListener(
+                    index: dragIndex,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                      child: Icon(Icons.drag_handle),
+                    ),
+                  ),
                 ]),
                 onTap: () => Navigator.push(
                   context,
@@ -169,6 +166,9 @@ class PlaylistsView extends StatelessWidget {
                       .labelLarge
                       ?.copyWith(color: scheme.onSurfaceVariant)),
             );
+
+        Widget dragged(Widget child, int _, Animation<double> __) =>
+            Material(elevation: 6, color: Colors.transparent, child: child);
 
         return CustomScrollView(
           slivers: [
@@ -233,23 +233,35 @@ class PlaylistsView extends StatelessWidget {
                     ),
                   ),
                 if (favs.isNotEmpty) label('Favoritas'),
-                for (final p in favs) card(p),
-                if (favs.isNotEmpty && rest.isNotEmpty) label('Listas'),
               ]),
             ),
+            // Favoritas y el resto se arrastran cada una dentro de su grupo.
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              sliver: SliverReorderableList(
+                itemCount: favs.length,
+                proxyDecorator: dragged,
+                onReorder: lists.reorderFavorites,
+                itemBuilder: (context, i) => card(favs[i], i),
+              ),
+            ),
+            if (favs.isNotEmpty && rest.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                sliver: SliverToBoxAdapter(child: label('Listas')),
+              ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
               sliver: SliverReorderableList(
                 itemCount: rest.length,
-                proxyDecorator: (child, _, __) =>
-                    Material(elevation: 6, color: Colors.transparent, child: child),
+                proxyDecorator: dragged,
                 onReorder: (a, b) {
                   if (lists.reorder(a, b) && !manual) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                         content: Text('Orden cambiado a «Manual (arrastrar)»')));
                   }
                 },
-                itemBuilder: (context, i) => card(rest[i], dragIndex: i),
+                itemBuilder: (context, i) => card(rest[i], i),
               ),
             ),
           ],

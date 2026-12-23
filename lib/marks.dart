@@ -146,6 +146,16 @@ class MarksStore extends ChangeNotifier {
     _save();
   }
 
+  /// Arrastrar y soltar en Favoritos (índices como los da onReorder).
+  void moveFavorite(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= favorites.length) return;
+    if (newIndex > oldIndex) newIndex -= 1;
+    if (newIndex == oldIndex) return;
+    final m = favorites.removeAt(oldIndex);
+    favorites.insert(newIndex.clamp(0, favorites.length), m);
+    _save();
+  }
+
   void removeFavorite(Mark m) {
     favorites.removeWhere((x) => x.key == m.key);
     _save();

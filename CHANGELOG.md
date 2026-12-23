@@ -2,6 +2,7 @@
 
 > Una línea por versión, lo más nuevo arriba. El detalle de cada etapa (E0–E6) está en `README.md`.
 
+- v0.1.13 — Favoritos: ordenar las canciones arrastrando con ≡; en Listas, las Favoritas también se ordenan arrastrando entre ellas.
 - v0.1.12 — Desde el detalle de una canción o las opciones de una carpeta: abrir la carpeta en Reproductor, en Google Drive o (archivos locales) en el explorador de archivos, y copiar el enlace directo de Drive o la ruta local; pantalla para recorrer carpetas locales; arreglo: en Windows, quitar un archivo suelto que estaba en una carpeta llamada «locales» borraba el original.
 - v0.1.11 — Selección múltiple de canciones y carpetas con acciones en lote (reproducir, cola, lista, descargar, quitar descarga, Favoritos, Marcadores, quitar de la lista); la canción que suena, señalada en la carpeta o lista de origen; mantener apretado el reproductor de abajo abre el detalle.
 - v0.1.10 — Listas: marcar como Favoritas (quedan arriba, la más reciente primero), ordenar arrastrando con ≡ y criterios de orden (manual, nombre, creación, modificación, cantidad de canciones).

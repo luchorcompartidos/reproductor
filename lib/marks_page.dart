@@ -20,17 +20,20 @@ Widget _empty(BuildContext context, IconData icon, String text) => Center(
     );
 
 /// Fila de algo que ya no está en la biblioteca (se borró, se movió o se quitó la cuenta).
-Widget _missing(Mark m, VoidCallback onRemove, {bool folder = false}) => ListTile(
+Widget _missing(Mark m, VoidCallback onRemove, {bool folder = false, Widget? handle}) => ListTile(
       enabled: false,
       leading: Icon(folder ? Icons.folder_off_outlined : Icons.music_off_outlined),
       title: Text(m.name.isEmpty ? (folder ? 'Carpeta' : 'Canción') : m.name,
           maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text('No disponible · ${m.email}', maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: IconButton(
-        tooltip: 'Quitar',
-        icon: const Icon(Icons.remove_circle_outline),
-        onPressed: onRemove,
-      ),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(
+          tooltip: 'Quitar',
+          icon: const Icon(Icons.remove_circle_outline),
+          onPressed: onRemove,
+        ),
+        if (handle != null) handle,
+      ]),
     );
 
 class _Header extends StatelessWidget {
@@ -166,7 +169,7 @@ class RecentsView extends StatelessWidget {
   }
 }
 
-/// Pestaña Favoritos: archivos marcados con la estrella.
+/// Pestaña Favoritos: archivos marcados con la estrella. Se ordenan arrastrando con ≡.
 class FavoritesView extends StatelessWidget {
   final Library library;
   final PlayerController player;
@@ -196,23 +199,38 @@ class FavoritesView extends StatelessWidget {
             player: player,
             source: 'favs',
             items: [for (final t in playable) SelItem.track(t)],
-            child: ListView.builder(
+            child: ReorderableListView.builder(
           padding: const EdgeInsets.only(bottom: 24),
-          itemCount: items.length + 1,
+          buildDefaultDragHandles: false,
+          header: _Header(
+            text: '${items.length} ${items.length == 1 ? 'favorito' : 'favoritos'}',
+            playable: playable,
+            player: player,
+            source: 'favs',
+            sel: sel,
+          ),
+          itemCount: items.length,
+          onReorder: marks.moveFavorite,
           itemBuilder: (context, i) {
-            if (i == 0) {
-              return _Header(
-                text: '${items.length} ${items.length == 1 ? 'favorito' : 'favoritos'}',
-                playable: playable,
-                player: player,
-                source: 'favs',
-                sel: sel,
+            final m = items[i];
+            final t = tracks[i];
+            final key = ValueKey('f|${m.key}');
+            final handle = ReorderableDragStartListener(
+              index: i,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+                child: Icon(Icons.drag_handle),
+              ),
+            );
+            if (t == null) {
+              return KeyedSubtree(
+                key: key,
+                child: _missing(m, () => marks.removeFavorite(m),
+                    handle: sel.active ? null : handle),
               );
             }
-            final m = items[i - 1];
-            final t = tracks[i - 1];
-            if (t == null) return _missing(m, () => marks.removeFavorite(m));
             return TrackTile(
+              key: key,
               library: library,
               track: t,
               showAccount: true,
@@ -220,11 +238,15 @@ class FavoritesView extends StatelessWidget {
                     source: 'favs'),
                 selection: sel,
                 playing: player.isPlayingFrom('favs', t),
-              extra: IconButton(
-                tooltip: 'Quitar de Favoritos',
-                icon: const Icon(Icons.remove_circle_outline),
-                onPressed: () => marks.removeFavorite(m),
-              ),
+              extra: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                  tooltip: 'Quitar de Favoritos',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () => marks.removeFavorite(m),
+                ),
+                handle,
+              ]),
             );
           },
         ));
